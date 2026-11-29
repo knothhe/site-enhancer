@@ -56,25 +56,57 @@ test('divider rules reserve the hairline for dragging and use a hidden grip at r
   assert.equal(divider.style.getPropertyValue('--se-grip-y'), '237px');
 });
 
-test('both panes inset cell borders and the empty separator immediately after composer progress', () => {
+test('feed and detail use whitespace at post and composer boundaries', () => {
   document.documentElement.setAttribute('data-site-enhancer-columns', '');
-  const primary = document.querySelector('[data-testid="primaryColumn"]')!;
-  primary.innerHTML = `
-    <div id="compose"><div data-testid="tweetTextarea_0"></div><div id="tools"><button data-testid="tweetButtonInline"></button></div></div>
+  document.querySelector('[data-testid="primaryColumn"]')!.innerHTML = `
+    <div class="r-qklmqi" id="toolbar"><button data-testid="tweetButtonInline"></button></div>
+    <div class="r-1igl3o0 r-qklmqi" id="audience"><div><button>Everyone can reply</button></div></div>
     <div><div role="progressbar"><div data-testid="progressBar-bar"></div></div></div>
-    <div id="separator" style="background-color:rgb(239,243,244);height:1px"></div><div id="unrelated"></div>
-    <div data-testid="cellInnerDiv"><div id="post"><article><div id="quote"></div></article></div></div>
-    <div data-testid="cellInnerDiv"><div id="module">Show probable spam</div></div>`;
+    <div id="separator" style="height:1px"></div><div id="unrelated"></div>
+    <div data-testid="cellInnerDiv"><div id="post"><div id="promo" class="r-109y4c4"></div>
+      <article><div role="link"><div class="r-109y4c4"></div></div><div style="width:2px"></div></article>
+    </div></div>
+    <div data-testid="cellInnerDiv"><div id="module"><h2>Discover more</h2></div></div>`;
   for (const css of [COLUMNS_CSS, DETAIL_FRAME_CSS]) {
-    const selectorFor = (marker: string) => css.split('\n').find(rule => rule.includes(marker))!.split('{')[0];
-    const cells = selectorFor('[data-testid="cellInnerDiv"]>div');
-    assert.deepEqual(Array.from(document.querySelectorAll(cells), el => el.id), ['post', 'module']);
-    assert.ok(css.includes(cells + '{border-bottom-color:transparent'));
-    assert.match(css, /background-size:calc\(100% - 32px\) 1px/);
-    const compose = selectorFor('progressBar-bar');
-    assert.deepEqual(Array.from(document.querySelectorAll(compose), el => el.id), ['separator']);
-    assert.ok(css.includes(compose + '{margin-inline:16px!important;width:calc(100% - 32px)!important;background-color:var(--se-column-line)'));
+    const ruleFor = (marker: string) => css.split('\n').find(rule => rule.includes(marker))!;
+    const matches = (rule: string) => Array.from(document.querySelectorAll(rule.split('{')[0]), el => el.id);
+    const cells = ruleFor('[data-testid="cellInnerDiv"]>div');
+    assert.deepEqual(matches(cells), ['post', 'module']);
+    assert.match(cells, /\{border-bottom-width:0!important\}/);
+    assert.doesNotMatch(css, /linear-gradient\(var\(--se-column-line/);
+    const separator = ruleFor('progressBar-bar');
+    assert.deepEqual(matches(separator), ['separator']);
+    assert.match(separator, /height:8px!important;background:transparent!important/);
+    const tools = ruleFor('.r-qklmqi:is');
+    assert.deepEqual(matches(tools), ['toolbar']);
+    assert.match(tools, /border-bottom-width:0/);
+    const audience = ruleFor('.r-1igl3o0.r-qklmqi:has(');
+    assert.deepEqual(matches(audience), ['audience']);
+    assert.match(audience, /border-bottom-width:0/);
+    const promo = ruleFor('div:is(.r-109y4c4');
+    assert.match(promo, /:empty:not\(.*\)\{display:none!important\}/);
+    assert.match(ruleFor('[data-testid="cellInnerDiv"] :is(h2'), /:not\(article \*\).*margin-block-start:10px/);
   }
+});
+
+test('header fades use the pane background and follow independent scroll states', () => {
+  const rules = COLUMNS_CSS.split('\n');
+  const fade = rules.find(rule => rule.startsWith(':root') && rule.includes('.se-column-toolbar::after{content:'))!;
+  assert.match(fade, /column-header\]::after,/);
+  assert.match(fade, /height:12px;pointer-events:none;background:linear-gradient\(to bottom,.*--se-x-bg.*--se-native-bg.*transparent\);opacity:0;transition:opacity 120ms/);
+  assert.match(COLUMNS_CSS, /\[data-site-enhancer-feed-scrolled\] \[data-site-enhancer-column-header\]::after,#site-enhancer-columns\[data-detail-scrolled\] \.se-column-toolbar::after\{opacity:1\}/);
+  assert.match(COLUMNS_CSS, /@media\(prefers-reduced-motion:reduce\)\{[^}]*column-header\]::after,[^}]*toolbar::after\{transition:none/);
+  assert.match(COLUMNS_CSS, /\[data-switching\] \.se-column-toolbar::before\{[^}]*animation:se-progress/);
+});
+
+test('only the focal detail rows lose their borders and sidebar surfaces yield to search focus', () => {
+  for (const [atoms, side, edge] of [['.r-1kbdv8c.r-1oszu61', 'top', 'start'], ['.r-1igl3o0.r-rull8r.r-qklmqi', 'bottom', 'end']]) {
+    const rule = DETAIL_FRAME_CSS.split('\n').find(rule => rule.startsWith('article[data-testid="tweet"][tabindex="-1"] ' + atoms))!;
+    for (const exclusion of ['[role="link"]', '[data-testid^="card."]', '[data-testid*="poll" i]', 'article article *']) assert.ok(rule.includes(exclusion));
+    assert.ok(rule.endsWith(`{border-${side}-width:0!important;margin-block-${edge}:6px!important}`));
+  }
+  assert.match(COLUMNS_CSS, /\[data-state="empty"\].*\.r-rs99b7:has\(:is\(section,\[data-testid="trend"\]/);
+  assert.match(COLUMNS_CSS, /form\[role="search"\].*:not\(:focus-within\)\{border-color:transparent!important;background-color:color-mix/);
 });
 
 test('only outer timeline posts and navigable detail replies get the inset hover', () => {

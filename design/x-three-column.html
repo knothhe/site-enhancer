@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>X 三栏布局</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>
-:root{--line:rgba(127,127,127,.16);--accent:#1d9bf0;--muted:#536471;--tint:7%;scrollbar-width:none}
+:root{--bg:#fff;--surface:3%;--line:rgba(127,127,127,.16);--accent:#1d9bf0;--muted:#536471;--tint:7%;scrollbar-width:none}
 *{box-sizing:border-box}
-body{margin:0;background:#fff;color:#0f1419;font:15px/1.6 system-ui}
+body{margin:0;background:var(--bg);color:#0f1419;font:15px/1.6 system-ui}
 main{display:grid;grid-template-columns:200px minmax(360px,min(52%,680px)) minmax(360px,1fr);min-height:100vh;max-width:1600px;margin:auto}
 nav,section,aside{min-width:0;position:relative}
 nav{padding:24px}nav p{font-size:20px;margin:24px 0}h2{font-size:19px;margin:0}
@@ -13,7 +13,14 @@ aside header :is(button,a){width:32px;height:32px;display:inline-flex;align-item
 aside header button:disabled{opacity:.28;cursor:default}
 aside header :is(button,a):hover{background:#8881}
 aside header svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-article,.reply{padding:16px;background-image:linear-gradient(var(--line),var(--line));background-size:calc(100% - 32px) 1px;background-position:center bottom;background-repeat:no-repeat}
+article,.reply{padding:16px}
+header{position:sticky;top:0;z-index:1;background:var(--bg)}
+header::after{content:"";position:absolute;inset:100% 0 auto;height:12px;pointer-events:none;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 90%,transparent),transparent);opacity:0;transition:opacity 120ms}
+[data-scrolled]>header::after{opacity:1}
+aside{position:sticky;top:0;height:100dvh}#content{overflow:auto}
+section>article,#content>.reply~article{position:relative;isolation:isolate}
+section>article:not(.selected):hover::before,#content>.reply~article:hover::before{content:"";position:absolute;inset:2px 6px;z-index:-1;border-radius:12px;background:color-mix(in srgb,currentColor var(--surface),transparent)}
+#content .actions{margin-block:6px}
 small,.reply,.state p{color:var(--muted)}
 .selected{position:relative;isolation:isolate}.selected::before{content:"";position:absolute;inset:2px 6px;z-index:-1;pointer-events:none;background-color:color-mix(in srgb,var(--accent) var(--tint),transparent);border-radius:12px}
 .grip{position:absolute;z-index:1;top:0;bottom:0;left:-6px;width:12px;cursor:col-resize}
@@ -24,11 +31,13 @@ small,.reply,.state p{color:var(--muted)}
 .state.error:before,.state.empty-fallback:before{content:'▤';display:block;margin:0 auto 20px;font-size:26px;line-height:56px;width:56px;height:56px;border-radius:18px;background:#8881;color:#82909a}
 footer,[hidden]{display:none!important}
 @media(max-width:1079px){main{grid-template-columns:80px 1fr}nav{padding:12px}nav p{font-size:14px}aside,.grip{display:none}}
-@media(prefers-color-scheme:dark){:root{--muted:#a1a9b0;--tint:10%}body{background:#000;color:#e7e9ea}}
-@media(prefers-reduced-motion:reduce){.grip::after,.rail button,.skeleton i{transition:none!important;animation:none!important}}
-</style><main><nav><h2>𝕏</h2><p>首页</p><p>探索</p><p>通知</p><p>书签</p><p>个人资料</p></nav><section><div class="grip"></div><header><h2>首页</h2></header><article><strong>林间笔记</strong> <small>@woods · 12 分钟</small><p>把阅读的节奏放慢一点，让想法有时间生长。</p><small>回复　转帖　喜欢　分享</small></article><article class="selected"><strong>陈一</strong> <small>@chenyi · 28 分钟</small><p>好的工具应该让人保持专注。读完一条推文和讨论后，还能接着看刚才的时间线。</p><small>回复　转帖　喜欢　分享</small></article><article><strong>设计日常</strong> <small>@daily · 1 小时</small><p>今天的灵感：给内容多一点空间。</p></article></section><aside><div class="grip"></div><header><button class="locate" title="定位时间线中的推文">@chenyi</button><span class="group"><button>后退</button><button disabled>前进</button></span><span class="group"><button>复制链接</button><a href="#">新标签页</a></span><button>关闭</button></header><div id="content"><article><strong>陈一</strong> <small>@chenyi</small><p>好的工具应该让人保持专注。读完一条推文和讨论后，还能接着看刚才的时间线。</p><small>下午 2:36 · 2026年11月4日</small><p>回复　转帖　喜欢　分享</p></article><div class="reply">发布你的回复</div><article><strong>小禾</strong><p>保留阅读位置真的很重要。</p></article></div><footer>拖动两条分隔线调整栏宽，双击恢复。窄于 1080px 时使用简洁布局和原生详情页。</footer></aside></main><script>
+@media(prefers-color-scheme:dark){:root{--bg:#000;--surface:4%;--muted:#a1a9b0;--tint:10%}body{background:#000;color:#e7e9ea}}
+@media(prefers-reduced-motion:reduce){header::after,.grip::after,.rail button,.skeleton i{transition:none!important;animation:none!important}}
+</style><main><nav><h2>𝕏</h2><p>首页</p><p>探索</p><p>通知</p><p>书签</p><p>个人资料</p></nav><section><div class="grip"></div><header><h2>首页</h2></header><article><strong>林间笔记</strong> <small>@woods · 12 分钟</small><p>把阅读的节奏放慢一点，让想法有时间生长。</p><small>回复　转帖　喜欢　分享</small></article><article class="selected"><strong>陈一</strong> <small>@chenyi · 28 分钟</small><p>好的工具应该让人保持专注。读完一条推文和讨论后，还能接着看刚才的时间线。</p><small>回复　转帖　喜欢　分享</small></article><article><strong>设计日常</strong> <small>@daily · 1 小时</small><p>今天的灵感：给内容多一点空间。</p></article></section><aside><div class="grip"></div><header><button class="locate" title="定位时间线中的推文">@chenyi</button><span class="group"><button>后退</button><button disabled>前进</button></span><span class="group"><button>复制链接</button><a href="#">新标签页</a></span><button>关闭</button></header><div id="content"><article><strong>陈一</strong> <small>@chenyi</small><p>好的工具应该让人保持专注。读完一条推文和讨论后，还能接着看刚才的时间线。</p><small>下午 2:36 · 2026年11月4日</small><p class="actions">回复　转帖　喜欢　分享</p></article><div class="reply">发布你的回复</div><article><strong>小禾</strong><p>保留阅读位置真的很重要。</p></article></div><footer>拖动两条分隔线调整栏宽，双击恢复。窄于 1080px 时使用简洁布局和原生详情页。</footer></aside></main><script>
 const state = new URLSearchParams(location.search).get('state');
 const content = document.querySelector('#content');
+window.addEventListener('scroll', () => document.querySelector('section').toggleAttribute('data-scrolled', scrollY > 0), {passive:true});
+content.addEventListener('scroll', () => content.parentElement.toggleAttribute('data-scrolled', content.scrollTop > 0), {passive:true});
 const empty = state === 'empty' || state === 'empty-fallback';
 if (empty) {
   document.querySelector('aside header').hidden = true;
@@ -58,8 +67,10 @@ body:has(nav:hover) .rail button,.rail:hover button{opacity:1;transition:opacity
 .rail button:focus-visible,body:has(#layout:popover-open) .rail button{opacity:1}
 #layout{position:fixed;inset:auto auto 84px calc(max(0px,(100vw - 1600px)/2) + var(--nav) + 8px);margin:0;border:1px solid var(--line);border-radius:14px;padding:12px;font:inherit}
 .collapsed #layout{bottom:128px}
-.trends{padding:5px 16px}.trends input{display:block;height:44px;width:100%;border-radius:22px;border:1px solid var(--line);padding:0 16px;font:inherit;background:transparent;color:inherit}
-.trends article{margin-top:16px;border:1px solid var(--line);border-radius:16px;background:none}
+.trends{padding:5px 16px}.trends input{display:block;height:44px;width:100%;border-radius:22px;border:0;padding:0 16px;font:inherit;background:color-mix(in srgb,currentColor var(--surface),transparent);color:inherit}
+.trends input:focus{outline:2px solid var(--accent)}
+.trends article{margin-top:16px;border-radius:16px;background:color-mix(in srgb,currentColor var(--surface),transparent)}
+.trends h2{margin-block-start:10px}
 .sr-only{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
 .skeleton{padding:16px;display:grid;grid-template-columns:40px 1fr;gap:8px 12px;align-items:center}
 .skeleton i{height:12px;border-radius:6px;background:linear-gradient(100deg,transparent 35%,#8881,transparent 65%) 0 0/250% 100%,color-mix(in srgb,currentColor 7%,transparent);animation:shimmer 2.4s linear infinite}

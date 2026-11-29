@@ -103,10 +103,22 @@ export function nativeVideoUrl(video: HTMLVideoElement, detailPost?: string) {
   return media.length > 1 && index >= 0 ? `${post.replace(/\/$/, '')}/video/${index + 1}` : post;
 }
 
-// Paint in the transparent bottom border so opaque post content cannot cover the rule.
-const insetLine = `border-bottom-color:transparent!important;background-image:linear-gradient(var(--se-column-line),var(--se-column-line))!important;background-size:calc(100% - 32px) 1px!important;background-position:center bottom!important;background-repeat:no-repeat!important;background-origin:border-box!important;background-clip:border-box!important`;
-const composeSeparator = '[data-testid="primaryColumn"] :has([data-testid="progressBar-bar"]) + div:empty';
-const separatorStyle = 'margin-inline:16px!important;width:calc(100% - 32px)!important;background-color:var(--se-column-line)!important';
+// X exposes no semantic separator role here. r-109y4c4 is its height:1px atom.
+// Exclude embedded post content, which can have its own borders and separators.
+const cell = '[data-testid="cellInnerDiv"]';
+const embedded = ':is([role="link"],a,[data-testid^="card."],[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid*="poll" i])';
+function cellStyles(scope: string) {
+  return `
+${scope}${cell}>div{border-bottom-width:0!important}
+${scope}[data-testid="primaryColumn"] div.r-l00any.r-109y4c4.r-gu4em3:empty:not(${embedded} *,[role="progressbar"] *),
+${scope}${cell} div:is(.r-109y4c4,[style^="height: 1px;"],[style*="; height: 1px;"]):empty:not(${embedded} *,[role="progressbar"] *){display:none!important}
+${scope}[data-testid="primaryColumn"] :has([data-testid="progressBar-bar"]) + div:empty{display:block!important;height:8px!important;background:transparent!important;border:0!important}
+${scope}[data-testid="primaryColumn"] .r-qklmqi:is([data-testid="toolBar"],:has([data-testid="toolBar"]),:has([data-testid="tweetButtonInline"])){border-bottom-width:0!important}
+${scope}[data-testid="primaryColumn"] .r-1igl3o0.r-qklmqi:has(>div:only-child>button:only-child):not(article *){border-bottom-width:0!important}
+${scope}${cell} :is(h2,[role="heading"]):not(article *){margin-block-start:10px!important}`;
+}
+const focal = 'article[data-testid="tweet"][tabindex="-1"]';
+const outsideCards = `:not(${embedded},${embedded} *,article article *)`;
 const outerTweet = 'article[data-testid="tweet"]:not(article article)';
 const feedPost = `:is([data-testid="primaryColumn"] ${outerTweet},${WEB} main article:not(article article))`;
 // Replies are navigable posts. The expanded focal article has no link tab stop.
@@ -128,11 +140,12 @@ main[role="main"],main[role="main"]>div,div:has(>[data-testid="primaryColumn"]),
 [data-testid="primaryColumn"] .r-1ye8kvj:has(>section){max-width:none!important}
 [data-testid="primaryColumn"]{border-left:0!important;border-right:0!important}
 [data-testid="primaryColumn"]>div>div:has([data-testid="app-bar-back"]):not(:has(section)){display:none!important}
-[data-testid="cellInnerDiv"]>div{${insetLine}}
-${composeSeparator}{${separatorStyle}}
+${cellStyles('')}
+${focal} .r-1kbdv8c.r-1oszu61${outsideCards}{border-top-width:0!important;margin-block-start:6px!important}
+${focal} .r-1igl3o0.r-rull8r.r-qklmqi${outsideCards}{border-bottom-width:0!important;margin-block-end:6px!important}
 [data-testid="primaryColumn"],${WEB} div.grid > main:not(:has([data-testid="primaryColumn"])){box-sizing:border-box!important;padding-inline:clamp(0px,round(nearest,calc(var(--se-detail-gutter,0) * 100%),1px),round(down,calc((100% - 360px) / 2),1px))!important}
 @property --se-detail-thumb{syntax:"<color>";inherits:false;initial-value:transparent}
-html{--se-column-line:var(--se-x-border,rgba(127,127,127,.16));scrollbar-width:thin;scrollbar-color:var(--se-detail-thumb) transparent}
+html{scrollbar-width:thin;scrollbar-color:var(--se-detail-thumb) transparent}
 ${postHoverCss(replyPost)}
 html{--se-hover-tint:var(--se-frame-hover-tint,3%)}
 html:is([data-theme="dark"],[data-site-enhancer-x-tone="dark"]){--se-hover-tint:5%}
@@ -141,10 +154,14 @@ html:hover{--se-detail-thumb:#8885;transition:--se-detail-thumb 120ms 120ms}
 `;
 const SCOPE = ':root[data-site-enhancer-columns]';
 
+const feedHeader = `${SCOPE} [data-site-enhancer-column-header]`;
+const detailToolbar = '#site-enhancer-columns .se-column-toolbar';
+
 const HEADER_CONTROL = '[data-page-header], [data-top-chrome], [role="tablist"], [data-testid="app-bar-back"]';
 const HEADER_TARGET = `${PRIMARY_COLUMN}, ${HEADER_CONTROL}`;
 const TIMELINE_CELL = '[data-testid="cellInnerDiv"], article[data-testid="tweet"]';
 const SEARCH_SIDEBAR = `[data-testid="sidebarColumn"], ${WEB} main + aside`;
+const emptySidebar = `${SCOPE}:has(#site-enhancer-columns [data-state="empty"]) :is(${SEARCH_SIDEBAR})`;
 const SEARCH_FORM = 'form[role="search"]';
 const W = WEB + '[data-site-enhancer-columns]';
 const row = W + ' body > div > .flex:has(> div.grid > main)';
@@ -162,12 +179,14 @@ ${W}:has(main + aside) #site-enhancer-columns [data-state="empty"]{display:none}
 ${W} body > [data-base-ui-portal]{position:relative;z-index:6}
 ${SCOPE}{--se-search-inset:max(0px,calc((var(--se-column-header-height,54px) - 44px) / 2));--se-rail-bottom:min(84px,20vh);--se-layout-bottom:var(--se-rail-bottom);--se-column-line:var(--se-x-border,rgba(127,127,127,.16));scrollbar-width:none}
 ${SCOPE}::-webkit-scrollbar{display:none}
-${SCOPE} [data-site-enhancer-column-header]{border-bottom-color:transparent!important}
-${SCOPE}[data-site-enhancer-feed-scrolled] [data-site-enhancer-column-header]{${insetLine}}
+${feedHeader}{border-bottom-color:transparent!important}
+${feedHeader}[data-site-enhancer-column-header="static"]{position:relative}
+${feedHeader}::after,${detailToolbar}::after{content:"";position:absolute;inset:100% 0 auto;height:12px;pointer-events:none;background:linear-gradient(to bottom,color-mix(in srgb,var(--se-x-bg,var(--se-native-bg,#fff)) 90%,transparent),transparent);opacity:0;transition:opacity 120ms}
+${SCOPE}[data-site-enhancer-feed-scrolled] [data-site-enhancer-column-header]::after,#site-enhancer-columns[data-detail-scrolled] .se-column-toolbar::after{opacity:1}
+@media(prefers-reduced-motion:reduce){${feedHeader}::after,${detailToolbar}::after{transition:none}}
 ${SCOPE} [data-testid="primaryColumn"],${row} > div.grid > main:not(:has([data-testid="primaryColumn"])){box-sizing:border-box!important;padding-inline:var(--se-feed-gutter,0px)!important}
 ${SCOPE} [data-testid="primaryColumn"]{border-left:0!important;border-right:0!important}
-${SCOPE} [data-testid="cellInnerDiv"]>div{${insetLine}}
-${SCOPE} ${composeSeparator}{${separatorStyle}}
+${cellStyles(SCOPE + ' ')}
 ${SCOPE} header[role="banner"]{width:var(--se-nav)!important;flex:0 0 var(--se-nav)!important}
 ${SCOPE} header[role="banner"] [data-testid="SideNav_NewTweet_Button"]{width:calc(var(--se-nav) - 24px)!important;min-width:0!important}
 ${SCOPE} header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]{max-width:var(--se-nav)!important;min-width:0!important}
@@ -186,13 +205,17 @@ ${SCOPE} [data-testid="sidebarColumn"]>div>div{position:static!important}
 ${SCOPE} [data-testid="sidebarColumn"] div:has(>form[role="search"]),${SCOPE} [data-testid="sidebarColumn"] div:has(form[role="search"]):not(:has([data-testid="trend"])){position:static!important;background:var(--se-x-bg,inherit)!important}
 ${SCOPE} [data-testid="sidebarColumn"] div:has([data-testid="trend"])>div:has(form[role="search"]):not(:has([data-testid="trend"])){position:sticky!important;top:0!important;z-index:2;padding-bottom:8px!important;background:var(--se-x-bg,var(--se-native-bg,#fff))!important}
 ${SCOPE} [data-testid="sidebarColumn"] div:has(> div form[role="search"]):has(> div ~ div [data-testid="trend"]) > :not(:has(form[role="search"])):not(:has([data-testid="trend"])){display:none!important}
+/* The bordered host can be a wrapper around the native region or search control. */
+${emptySidebar} :is(.r-rs99b7:has(:is(section,[data-testid="trend"])),section.r-rs99b7),
+${emptySidebar} :is(form[role="search"].r-rs99b7,form[role="search"] .r-rs99b7,.r-rs99b7:has(>form[role="search"])):not(:focus-within){border-color:transparent!important;background-color:color-mix(in srgb,currentColor var(--se-module-tint,3%),transparent)!important}
+${emptySidebar} :is(h2,[role="heading"]){margin-block-start:10px!important}
 ${SCOPE}:has([data-testid="sidebarColumn"]) #site-enhancer-columns:has([data-state="empty"]){bottom:auto}
 ${SCOPE}:has([data-testid="sidebarColumn"]) #site-enhancer-columns [data-state="empty"]{display:none}
 /* X renders dialogs, menus, hover cards and toasts in #layers inside its z-index:0 app root; lift that root above the fixed panel while one is open. */
 ${SCOPE} #react-root>div:has(>div>#layers :is(${X_OVERLAY_SELECTOR})){z-index:6!important}
 /* The bottom-right drawers sit under the detail panel and would only flash over it while the app root is lifted. */
 ${SCOPE} #layers :is([data-testid="GrokDrawer"],[data-testid="chat-drawer-root"],[data-testid="DMDrawer"]){display:none!important}
-${SCOPE}:has(#site-enhancer-columns[data-dark]){--se-selection-tint:10%;--se-hover-tint:5%}
+${SCOPE}:has(#site-enhancer-columns[data-dark]){--se-selection-tint:10%;--se-hover-tint:5%;--se-module-tint:4%}
 ${postHoverCss(`${SCOPE} ${feedPost}`)}
 ${SCOPE} ${feedPost}[data-site-enhancer-selected]::before{opacity:1;transition:none;background-color:color-mix(in srgb,var(--se-x-accent,#1d9bf0) var(--se-selection-tint,7%),transparent)}
 /* Compact navigation keeps every glyph on the same 24px / 48px grid. */
@@ -224,8 +247,7 @@ ${SCOPE} .se-rail-button:focus-visible{outline:2px solid var(--se-x-accent,#1d9b
 .se-column-divider[hidden]{display:none}
 #site-enhancer-columns{position:fixed;right:0;top:0;bottom:0;width:var(--se-detail);z-index:3;display:flex;flex-direction:column;background:var(--se-x-bg,var(--se-native-bg,#fff));color:var(--se-x-text,var(--se-native-text,#0f1419));font:14px/1.5 system-ui;box-sizing:border-box}
 #site-enhancer-columns *{box-sizing:border-box}
-${SCOPE} #site-enhancer-columns .se-column-toolbar{display:flex;align-items:center;gap:8px;flex:0 0 var(--se-column-header-height,54px);padding:0 16px;border-bottom:1px solid transparent}
-${SCOPE} #site-enhancer-columns[data-detail-scrolled] .se-column-toolbar{${insetLine}}
+${SCOPE} #site-enhancer-columns .se-column-toolbar{display:flex;align-items:center;gap:8px;flex:0 0 var(--se-column-header-height,54px);padding:0 16px;position:relative;z-index:1}
 #site-enhancer-columns .se-column-toolbar .se-column-title{font-size:15px;font-weight:650;letter-spacing:.01em;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #site-enhancer-columns .se-toolbar-group{display:flex;align-items:center;gap:4px}
 #site-enhancer-columns button.se-column-title:not(:disabled):hover{text-decoration:underline;text-underline-offset:3px}
@@ -281,7 +303,7 @@ ${SCOPE} #site-enhancer-columns[data-detail-scrolled] .se-column-toolbar{${inset
 #site-enhancer-columns .se-skeleton-line:nth-child(5){width:92%}
 #site-enhancer-columns .se-skeleton-line:nth-child(6){width:60%}
 #site-enhancer-columns span.se-skeleton-media{height:180px;border-radius:16px;margin-top:8px}
-#site-enhancer-columns[data-switching] .se-column-toolbar::after{content:"";position:absolute;top:var(--se-column-header-height,54px);left:0;width:30%;height:2px;background:var(--se-x-accent,#1d9bf0);animation:se-progress 1s ease-in-out infinite alternate;z-index:1}
+#site-enhancer-columns[data-switching] .se-column-toolbar::before{content:"";position:absolute;top:100%;left:0;width:30%;height:2px;background:var(--se-x-accent,#1d9bf0);animation:se-progress 1s ease-in-out infinite alternate;z-index:1}
 @keyframes se-progress{to{transform:translateX(230%)}}
 @keyframes se-column-shimmer{from{background-position:100% 0}to{background-position:-65% 0}}
 ${SCOPE} .se-column-divider{position:fixed;top:0;bottom:0;width:12px;margin-left:-6px;z-index:4;cursor:col-resize;touch-action:none;background:transparent;border:0;padding:0;outline:none}
@@ -1173,7 +1195,7 @@ export function installXColumns(options: {
       if (rect.height >= 32 && rect.height <= 120 && Math.abs(rect.top) < 2 && (candidate.matches('[data-page-header],[data-top-chrome]') || parseFloat(getComputedStyle(candidate).borderBottomWidth) > 0)) {
         measuredHeader = candidate;
         height = rect.height;
-        measuredHeader.setAttribute('data-site-enhancer-column-header', '');
+        measuredHeader.setAttribute('data-site-enhancer-column-header', getComputedStyle(candidate).position === 'static' ? 'static' : '');
         sizeObserver?.observe(measuredHeader, { box: 'border-box' });
         break;
       }
