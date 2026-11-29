@@ -14,10 +14,8 @@ const BUTTON = 'data-site-enhancer-video-expand';
 
 const CSS = SPEED_CSS + `
 ${PLAYER} video{object-fit:contain!important}
-[${BUTTON}]{position:absolute;top:10px;z-index:10;display:flex;align-items:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid #ffffff35;border-radius:8px;background:#101318df;color:#fff;font:12px/1.4 system-ui;cursor:pointer;box-shadow:0 2px 8px #0003}
+[${BUTTON}]{position:absolute;top:10px;z-index:10;display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid #ffffff35;border-radius:8px;background:#101318df;color:#fff;font:12px/1.4 system-ui;cursor:pointer;box-shadow:0 2px 8px #0003}
 [${BUTTON}]{right:10px}
-[${BUTTON}][data-compact]{padding:6px}
-[${BUTTON}][data-compact] span{display:none}
 [${BUTTON}]:hover{background:#303640}
 [${BUTTON}]:focus-visible{outline:2px solid #fff;outline-offset:3px}
 [${BUTTON}] svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;pointer-events:none}
@@ -82,7 +80,6 @@ export function installXMedia(options: {
   const close = viewer.close;
 
   function setLabel(button: HTMLButtonElement, label: string) {
-    button.querySelector('span')!.textContent = label;
     button.title = label;
     button.setAttribute('aria-label', label);
   }
@@ -109,8 +106,6 @@ export function installXMedia(options: {
       if (existing) {
         const changedVideo = existing.video !== video;
         existing.video = video;
-        const width = player.getBoundingClientRect().width;
-        existing.button.toggleAttribute('data-compact', width > 0 && width < 260);
         if (!player.contains(existing.button)) player.append(existing.button);
         if (isGifVideo(video)) {
           existing.speed?.remove(); existing.speed = undefined; speeds.delete(player);
@@ -129,10 +124,8 @@ export function installXMedia(options: {
       button.type = 'button';
       button.setAttribute(BUTTON, '');
       button.setAttribute('aria-expanded', 'false');
-      const width = player.getBoundingClientRect().width;
-      button.toggleAttribute('data-compact', width > 0 && width < 260);
       const icon = 'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5';
-      button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg><span></span>`;
+      button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>`;
       setLabel(button, labels().expand);
       player.append(button);
       const speed = isGifVideo(video) ? undefined : createSpeedControl(player, playback);

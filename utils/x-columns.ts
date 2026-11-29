@@ -208,6 +208,8 @@ ${SCOPE} [data-testid="sidebarColumn"] div:has(> div form[role="search"]):has(> 
 /* The bordered host can be a wrapper around the native region or search control. */
 ${emptySidebar} :is(.r-rs99b7:has(:is(section,[data-testid="trend"])),section.r-rs99b7),
 ${emptySidebar} :is(form[role="search"].r-rs99b7,form[role="search"] .r-rs99b7,.r-rs99b7:has(>form[role="search"])):not(:focus-within){border-color:transparent!important;background-color:color-mix(in srgb,currentColor var(--se-module-tint,3%),transparent)!important}
+/* X nests a square bordered box inside the rounded search pill; tint only the outer pill. */
+${emptySidebar} form[role="search"] .r-rs99b7 .r-rs99b7{background-color:transparent!important}
 ${emptySidebar} :is(h2,[role="heading"]){margin-block-start:10px!important}
 ${SCOPE}:has([data-testid="sidebarColumn"]) #site-enhancer-columns:has([data-state="empty"]){bottom:auto}
 ${SCOPE}:has([data-testid="sidebarColumn"]) #site-enhancer-columns [data-state="empty"]{display:none}
