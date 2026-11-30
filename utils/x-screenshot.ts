@@ -1,10 +1,11 @@
-import { PRIMARY, POST, PLAYER } from './x-dom.ts';
+import { PRIMARY, POST, PLAYER, TEXT } from './x-dom.ts';
 import { hasReplyParent } from './x-reply.ts';
 import { isGifVideo } from './x-video-playback.ts';
 import { getFontEmbedCSS, toSvg } from 'html-to-image';
 
 export type ScreenshotOptions = {
   hideMetrics?: boolean;
+  keepTranslation?: boolean;
 };
 
 const fontCssCache = new WeakMap<Document, { families: string; css: Promise<string> }>();
@@ -241,18 +242,25 @@ async function addVideoStills(xml: Document, players: HTMLElement[]) {
   }));
 }
 
-const TRANSLATION = '[data-testid="translateTweet"],[data-testid="translateTweetButton"],[data-testid="translationButton"],' +
+// Both X frontends identify post text by test ID or lang/dir. In the
+// translated state the language label is a sibling of the Show original button.
+const postText = `:is(${TEXT})`;
+const noteRow = 'div:has(> svg):has(> span):has(> button)';
+const TRANSLATION_NOTE = `${noteRow}:has(+ ${postText}),${postText} + ${noteRow}`;
+export function hasTranslationNote(post: HTMLElement): boolean {
+  return !!post.querySelector(TRANSLATION_NOTE);
+}
+
+const TRANSLATION_CONTROLS = '[data-testid="translateTweet"],[data-testid="translateTweetButton"],[data-testid="translationButton"],' +
   'button:has(use[href*="translate"]),button:has([data-icon*="translate"]),' +
-  ':is([data-testid="tweetText"],div[dir="auto"][lang]) + button,' +
-  ':is([data-testid="tweetText"],div[dir="auto"][lang]) + div > button:only-child,' +
-  // Live X (2026): the translate row precedes the text as <div><svg-ish icon/><button/></div>.
-  'div:has(> button):has(+ [data-testid="tweetText"])';
+  `${postText} + button,${postText} + div > button:only-child,` +
+  `div:has(> button):has(+ ${postText})`;
 const QUOTES = 'a:is([href$="/quotes"],[href*="/quotes?"],[href$="/retweets/with_comments"])';
 const RELATED = '[data-testid="relatedPosts"],[data-testid="viewQuotes"],a[href$="/related"]';
 
 // X wraps these controls in spacing elements. Peel off wrappers only while
 // they contain nothing else, so a timestamp or quoted post can share a parent.
-function removeCaptureRows(article: HTMLElement, hideMetrics: boolean) {
+function removeCaptureRows(article: HTMLElement, { hideMetrics, keepTranslation }: ScreenshotOptions) {
   const rows = new Set<Element>();
   function outerWrapper(node: Element) {
     let wrapper = node;
@@ -264,7 +272,10 @@ function removeCaptureRows(article: HTMLElement, hideMetrics: boolean) {
     return wrapper;
   }
   const omit = (node: Element) => rows.add(outerWrapper(node));
-  article.querySelectorAll(TRANSLATION).forEach(omit);
+  article.querySelectorAll(TRANSLATION_CONTROLS).forEach(control => {
+    if (!keepTranslation || !control.closest(TRANSLATION_NOTE)) omit(control);
+  });
+  if (!keepTranslation) article.querySelectorAll(TRANSLATION_NOTE).forEach(omit);
   article.querySelectorAll(QUOTES).forEach(link => {
     // Detail navigation can put a related-post button beside the quotes link.
     if (link.closest('[data-testid="tweetText"],div[dir="auto"][lang]')) return;
@@ -328,7 +339,7 @@ export async function screenshotSvg(post: HTMLElement, options: ScreenshotOption
   // Drawing a cross-origin <video> frame taints the canvas; X overlays a poster <img> instead.
   const omit = '[data-testid="caret"], [role="menu"], .site-enhancer-menuitem, video, .se-speed, .se-video-chrome, ' +
     '[data-site-enhancer-video-expand], [data-site-enhancer-video-speed], [data-site-enhancer-video-popover], [data-site-enhancer-video-hud],script,iframe,object,embed';
-  const rows = [TRANSLATION, QUOTES, RELATED];
+  const rows = [TRANSLATION_CONTROLS, TRANSLATION_NOTE, QUOTES, RELATED];
   if (options.hideMetrics) rows.push('[role="group"]');
   const hasRows = !!post.querySelector(rows.join(','));
   const players: HTMLElement[] = [];
@@ -345,7 +356,7 @@ export async function screenshotSvg(post: HTMLElement, options: ScreenshotOption
   const xml = new DOMParser().parseFromString(decodeURIComponent(svg.slice(svg.indexOf(',') + 1)), 'image/svg+xml');
   const article = xml.querySelector<HTMLElement>('foreignObject > *')!;
   await addVideoStills(xml,players);
-  if (removeCaptureRows(article,Boolean(options.hideMetrics))) await fitCapture(xml,post.ownerDocument);
+  if (removeCaptureRows(article, options)) await fitCapture(xml,post.ownerDocument);
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(xml));
 }
 

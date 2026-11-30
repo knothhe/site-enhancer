@@ -221,8 +221,19 @@ test('a keyboard click after keydown keeps the menu session', async () => {
 test('offers screenshot copying even for posts without text', async () => {
   cleanup = installXCopyMenu();
   const portal = await open(tweet(''));
-  const item = Array.from(portal.querySelectorAll('.site-enhancer-menuitem')).find(node => node.textContent === 'Copy as image or text…');
+  const item = Array.from(portal.querySelectorAll('.site-enhancer-menuitem')).find(node => node.textContent === 'Screenshot post…');
   assert.ok(item);
+});
+
+test('a translation offer alone does not enable the screenshot translation toggle', async () => {
+  const post = tweet();
+  post.querySelector('[data-testid=tweetText]')!.insertAdjacentHTML('beforebegin',
+    '<div><svg></svg><button>Show translation</button><button>About translations</button></div>');
+  cleanup = installXCopyMenu({ getKeepTranslation: () => true });
+  const portal = await open(post);
+  portal.querySelectorAll<HTMLButtonElement>('.site-enhancer-menuitem')[3].click();
+  const dialog = document.querySelector('dialog')!;
+  assert.equal(dialog.querySelector('[title="Keep translation note (L)"]'), null);
 });
 
 test('unwraps non-truncated t.co links while preserving truncated display text', () => {
@@ -303,6 +314,8 @@ test('first post defaults to its connected thread and text copy expands the cont
   const column = document.createElement('main');
   column.dataset.testid = 'primaryColumn';
   const root = tweet('First', '10'), next = tweet('Short', '11'), unrelated = tweet('Separate', '12');
+  next.querySelector('[data-testid=tweetText]')!.insertAdjacentHTML('beforebegin',
+    '<div><svg></svg><span>Translated from Japanese</span><button>Show original</button></div>');
   column.append(root, next, unrelated);
   document.body.append(column);
   const rail = '<span style="background-color:gray"></span>';
@@ -321,7 +334,8 @@ test('first post defaults to its connected thread and text copy expands the cont
   const portal = await open(root);
   portal.querySelectorAll<HTMLButtonElement>('.site-enhancer-menuitem')[3].click();
   const dialog = document.querySelector('dialog')!;
-  assert.equal(dialog.getAttribute('aria-label'), 'Copy preview');
+  assert.equal(dialog.getAttribute('aria-label'), 'Post screenshot');
+  assert.ok(dialog.querySelector('[title="Keep translation note (L)"]'), 'the continuation contains a translation note');
   assert.equal(dialog.querySelector('[role=radio][aria-checked=true]')?.textContent, 'Full thread · 2');
   dialog.querySelector<HTMLButtonElement>('[data-copy-text]')!.click();
   await flush();

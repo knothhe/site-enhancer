@@ -40,3 +40,4 @@ export const xCopyFormatSetting = setting<XCopyFormat>('local:xCopyFormat', isXC
 /** Automatically switch the Home timeline to the Following tab when entering /home. */
 export const xDefaultFollowingSetting = booleanSetting('local:xDefaultFollowing', false);
 export const xScreenshotRoundedSetting = booleanSetting('local:xScreenshotRounded', false);
+export const xScreenshotTranslationSetting = booleanSetting('local:xScreenshotTranslation', false);

@@ -133,16 +133,23 @@ test('serialized screenshots replace each entire player with the displayed poste
     node.getBoundingClientRect = () => new win.DOMRect(10, 20, 200, 100);
   }
   for (const video of article.querySelectorAll('video')) video.poster = poster;
-  article.insertAdjacentHTML('beforeend', '<div><span>⟲</span><button>Show translation</button></div>' +
+  article.insertAdjacentHTML('beforeend', '<div dir="ltr"><svg></svg><span><span>翻译自 日语</span></span><button aria-label="显示原文"><span>显示原文</span></button></div>' +
     '<div data-testid="tweetText">Keep this text</div><div><button>翻訳</button></div>' +
+    '<div dir="ltr"><svg></svg><button aria-label="显示翻译"><span>显示翻译</span></button><button aria-label="关于自动翻译"></button></div>' +
+    '<div data-testid="tweetText" dir="auto" lang="ja">Second post</div>' +
+    '<div dir="auto" lang="en">Third post</div><div><svg></svg><span>Translated from Japanese</span><button>Show original</button></div>' +
     '<div class="metrics-padding"><div role="group"><button>Like</button></div></div>' +
     '<nav><button>Context</button><a href="/alice/status/1/quotes">引用</a></nav>');
   const url = await screenshotSvg(article,{},'white');
   const xml = new DOMParser().parseFromString(decodeURIComponent(url.slice(url.indexOf(',')+1)), 'image/svg+xml');
   assert.ok(xml.querySelector('.metrics-padding'));
-  assert.doesNotMatch(xml.documentElement.textContent!,/翻訳|Show translation|⟲|Context|引用/);
-  const filtered = await screenshotSvg(article,{hideMetrics:true},'white');
+  assert.doesNotMatch(xml.documentElement.textContent!,/翻訳|显示翻译|翻译自|显示原文|Translated from|Show original|Context|引用/);
+  const filtered = await screenshotSvg(article,{hideMetrics:true, keepTranslation:true},'white');
   const hidden = new DOMParser().parseFromString(decodeURIComponent(filtered.slice(filtered.indexOf(',')+1)), 'image/svg+xml');
+  assert.match(hidden.documentElement.textContent!, /翻译自 日语显示原文/);
+  assert.match(hidden.documentElement.textContent!, /Translated from JapaneseShow original/);
+  assert.doesNotMatch(hidden.documentElement.textContent!, /翻訳|显示翻译/);
+  assert.equal(hidden.querySelector('[aria-label="关于自动翻译"]'), null);
   assert.equal(hidden.querySelector('.metrics-padding,[role=group],nav'),null);
   assert.match(hidden.documentElement.textContent!,/Keep this text/);
   assert.ok(article.querySelector('.metrics-padding'), 'the live post retains all wrappers');

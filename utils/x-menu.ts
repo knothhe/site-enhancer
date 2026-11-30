@@ -1,6 +1,6 @@
 import { POST as TWEET, PRIMARY, TEXT, MENU_TRIGGER as CARET, TIMESTAMP, PHOTO_IMAGE } from './x-dom.ts';
 import { encodeScreenshot, showScreenshotPreview, type ScreenshotScope } from './x-screenshot-preview.ts';
-import { renderPostScreenshot, screenshotPosts, screenshotThreadPosts } from './x-screenshot.ts';
+import { hasTranslationNote, renderPostScreenshot, screenshotPosts, screenshotThreadPosts } from './x-screenshot.ts';
 import { copyToClipboard } from './clipboard.ts';
 import { createToast } from './toast.ts';
 import { resolveLocale } from './i18n.ts';
@@ -194,17 +194,19 @@ async function expandShowMore(tweet: HTMLElement): Promise<boolean> {
 
 export function installXCopyMenu(options: {
   getCopyFormat?: () => XCopyFormat;
+  getKeepTranslation?: () => boolean;
+  setKeepTranslation?: (value: boolean) => void;
   getRounded?: () => boolean;
   setRounded?: (value: boolean) => void;
 } = {}): () => void {
   const getLabels = () => {
     const chinese = resolveLocale(document.documentElement.lang || navigator.language) === 'zh';
     return chinese ? {
-      image: '复制为图片或文字…', link: '复制推文和链接', text: '仅复制推文文字', url: '复制推文链接',
+      image: '生成推文截图…', link: '复制推文和链接', text: '仅复制推文文字', url: '复制推文链接',
       thread: '复制串推 (Markdown)', copied: '已复制',
       failed: '复制失败，请重试', empty: '这条推文没有可复制的文字', missing: '无法获取推文链接',
     } : {
-      image: 'Copy as image or text…', link: 'Copy post with link', text: 'Copy post text only', url: 'Copy post link',
+      image: 'Screenshot post…', link: 'Copy post with link', text: 'Copy post text only', url: 'Copy post link',
       thread: 'Copy thread (Markdown)', copied: 'Copied!',
       failed: 'Copy failed. Please try again.', empty: 'This post has no text to copy.', missing: 'Post link unavailable.',
     };
@@ -235,7 +237,7 @@ export function installXCopyMenu(options: {
     maxHeight?: string;
     timer?: ReturnType<typeof setTimeout>;
     idleCapture?: number;
-    shot?: { posts: HTMLElement[]; canvas: Promise<HTMLCanvasElement>; observer: MutationObserver };
+    shot?: { keepTranslation: boolean; posts: HTMLElement[]; canvas: Promise<HTMLCanvasElement>; observer: MutationObserver };
   };
   let session: Session | undefined;
   let disposed = false;
@@ -273,8 +275,9 @@ export function installXCopyMenu(options: {
     for (const post of posts) changes.observe(post, {
       childList: true, subtree: true, characterData: true, attributes: true,
     });
-    const canvas = renderPostScreenshot(posts);
-    current.shot = { posts, canvas, observer: changes };
+    const keepTranslation = options.getKeepTranslation?.() ?? false;
+    const canvas = renderPostScreenshot(posts, { keepTranslation });
+    current.shot = { keepTranslation, posts, canvas, observer: changes };
     void canvas.then(image => {
       if (session === current && current.shot?.canvas === canvas) {
         // A user who selects the warmed item can copy the same PNG immediately.
@@ -305,11 +308,12 @@ export function installXCopyMenu(options: {
       if (kind === 'image') {
         if (!current.tweet.isConnected || tweetPermalink(current.tweet) !== current.data.url) { toast.show(t.failed); return; }
         const { postsByScope, ids, scope, posts } = previewScopes(current.tweet);
+        const keepTranslation = options.getKeepTranslation?.() ?? false;
         const shot = current.shot;
-        const canvas = shot && !shot.observer.takeRecords().length &&
+        const canvas = shot && shot.keepTranslation === keepTranslation && !shot.observer.takeRecords().length &&
           shot.posts.length === posts.length && posts.every((post, index) => post === shot.posts[index])
-          ? shot.canvas.catch(() => renderPostScreenshot(posts))
-          : renderPostScreenshot(posts);
+          ? shot.canvas.catch(() => renderPostScreenshot(posts, { keepTranslation }))
+          : renderPostScreenshot(posts, { keepTranslation });
         const filename = screenshotFilename(current.data.url);
         dismiss(current);
         closePreview?.();
@@ -318,6 +322,9 @@ export function installXCopyMenu(options: {
           filename,
           scopes: ids.map(id => ({ id, count: postsByScope[id].length })),
           scope,
+          hasTranslation: ids.some(id => postsByScope[id].some(hasTranslationNote)),
+          keepTranslation,
+          onKeepTranslationChange: options.setKeepTranslation,
           rounded: options.getRounded?.(),
           onRoundedChange: options.setRounded,
           copyText: async (id, invalidate) => {
@@ -326,7 +333,7 @@ export function installXCopyMenu(options: {
             if (expanded.some(Boolean)) invalidate();
             return formatScopeText(selected, options.getCopyFormat?.());
           },
-          rerender: ({ hideMetrics, scope }) => renderPostScreenshot(postsByScope[scope], { hideMetrics }),
+          rerender: ({ scope, ...capture }) => renderPostScreenshot(postsByScope[scope], capture),
         });
         return;
       }

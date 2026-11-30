@@ -7,11 +7,14 @@ export type ScreenshotPreviewOptions = {
   filename?: string;
   scopes?: { id: ScreenshotScope; count: number }[];
   scope?: ScreenshotScope;
+  hasTranslation?: boolean;
+  keepTranslation?: boolean;
+  onKeepTranslationChange?: (value: boolean) => void;
   rounded?: boolean;
   onRoundedChange?: (value: boolean) => void;
   copyText?: (scope: ScreenshotScope, invalidateImages: () => void) => Promise<string>;
   onClose?: () => void;
-  rerender?: (opts: { hideMetrics: boolean; scope: ScreenshotScope }) => Promise<HTMLCanvasElement>;
+  rerender?: (opts: { keepTranslation: boolean; hideMetrics: boolean; scope: ScreenshotScope }) => Promise<HTMLCanvasElement>;
 };
 
 const screenshotPngs = new WeakMap<HTMLCanvasElement, Promise<Blob>>();
@@ -55,16 +58,16 @@ export function showScreenshotPreview(
   const zh = resolveLocale(doc.documentElement.lang || view.navigator?.language) === 'zh';
   const text = zh ? {
     textCopy: '复制文字', textCopied: '已复制文字', textFailed: '复制文字失败，请重试', empty: '没有可复制的文字',
-    title: '复制预览', loading: '正在生成截图…', copy: '复制', copyImage: '复制图片', download: '下载 PNG', close: '关闭',
+    title: '推文截图', loading: '正在生成截图…', copy: '复制', copyImage: '复制图片', download: '下载 PNG', close: '关闭',
     ready: '确认截图后复制或下载', copying: '正在复制…', copied: '已复制图片', downloading: '正在准备下载…', downloaded: '已开始下载',
     failed: '截图生成失败，请关闭后重试', copyFailed: '复制失败，请重试', downloadFailed: '下载失败，请重试',
-    hideMetrics: '隐藏互动数据', scope: '复制范围', post: '仅此推文', parent: '含原推文', thread: '完整串推', tooLong: '串推过长，无法生成截图', rounded: '圆角',
+    hideMetrics: '隐藏互动数据', scope: '复制范围', post: '仅此推文', parent: '含原推文', thread: '完整串推', tooLong: '串推过长，无法生成截图', rounded: '圆角', translation: '保留翻译标注',
   } : {
     textCopy: 'Copy text', textCopied: 'Text copied', textFailed: 'Text copy failed. Please try again.', empty: 'No text to copy',
-    title: 'Copy preview', loading: 'Creating screenshot…', copy: 'Copy', copyImage: 'Copy image', download: 'Download PNG', close: 'Close',
+    title: 'Post screenshot', loading: 'Creating screenshot…', copy: 'Copy', copyImage: 'Copy image', download: 'Download PNG', close: 'Close',
     ready: 'Review your screenshot before copying or saving', copying: 'Copying…', copied: 'Image copied', downloading: 'Preparing download…', downloaded: 'Download started',
     failed: 'Screenshot failed. Close and try again.', copyFailed: 'Copy failed. Please try again.', downloadFailed: 'Download failed. Please try again.',
-    hideMetrics: 'Hide metrics', scope: 'Copy scope', post: 'This post', parent: 'With original', thread: 'Full thread', tooLong: 'Thread is too long to capture', rounded: 'Rounded corners',
+    hideMetrics: 'Hide metrics', scope: 'Copy scope', post: 'This post', parent: 'With original', thread: 'Full thread', tooLong: 'Thread is too long to capture', rounded: 'Rounded corners', translation: 'Keep translation note',
   };
   const dark = isDarkHost(doc);
   const dialog = doc.createElement('dialog');
@@ -111,6 +114,7 @@ export function showScreenshotPreview(
   const icons = {
     close: 'M6 6l12 12M18 6L6 18', metrics: 'M4 20h16M6 16V9m6 7V4m6 12v-5',
     text: 'M5 7V5h14v2M12 5v14M9 19h6',
+    translation: 'M2 5h12M8 3v2M12 5c-1 5-4 9-9 12M5 8c1 3 3 5 6 7M13 21l4-11 5 11M15 17h5',
     rounded: 'M4 4h6a10 10 0 0 1 10 10v6M4 9h.01M4 14.5h.01M4 20h.01M9.5 20h.01M15 20h.01',
     copy: 'M8 8h12v12H8zM5 15H3V3h12v2', check: 'M4 12l5 5L20 6',
     download: 'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4',
@@ -142,17 +146,18 @@ export function showScreenshotPreview(
   let png: Promise<Blob> | undefined, downloadUrl: string | undefined;
   const scopes = options.scopes ?? [{ id: 'post' as const, count: 1 }];
   let scope = options.scope ?? scopes[0].id;
+  let keepTranslation = options.keepTranslation ?? false;
   let rounded = options.rounded ?? false;
   let hideMetrics = false;
   let shown: HTMLCanvasElement | undefined;
   let spinTimer = 0, checkTimer = 0, textCheckTimer = 0, toastTimer = 0;
-  const key = (hide: boolean, id: ScreenshotScope) => `${hide}/${id}`;
+  const key = (hide: boolean, id: ScreenshotScope) => `${hide}/${id}/${keepTranslation}`;
   const cache = new Map([[key(false, scope), initialCanvas]]);
   function variant(hide: boolean, id: ScreenshotScope) {
     const cacheKey = key(hide, id);
     let pending = cache.get(cacheKey);
     if (!pending) {
-      pending = options.rerender!({ hideMetrics: hide, scope: id });
+      pending = options.rerender!({ hideMetrics: hide, scope: id, keepTranslation });
       cache.set(cacheKey, pending);
       void pending.catch(() => { if (cache.get(cacheKey) === pending) cache.delete(cacheKey); });
     }
@@ -251,6 +256,7 @@ export function showScreenshotPreview(
   }
   const metrics = button(text.hideMetrics, 'H', 'metrics');
   const corners = button(text.rounded, 'R', 'rounded');
+  const translation = options.hasTranslation && options.rerender ? button(text.translation, 'L', 'translation') : undefined;
   corners.dataset.corners = '';
   const group = doc.createElement('div');
   group.className = 'se-shot-scopes';
@@ -268,6 +274,7 @@ export function showScreenshotPreview(
   function syncToggles() {
     metrics.setAttribute('aria-pressed', String(hideMetrics));
     metrics.querySelector('path')!.setAttribute('d', icons.metrics + (hideMetrics ? 'M3 3l18 18' : ''));
+    translation?.setAttribute('aria-pressed', String(keepTranslation));
     corners.setAttribute('aria-pressed', String(rounded));
     radios.forEach((radio, i) => {
       const checked = scopes[i].id === scope;
@@ -285,6 +292,11 @@ export function showScreenshotPreview(
     update();
   }
   metrics.onclick = () => { hideMetrics = !hideMetrics; update(); };
+  if (translation) translation.onclick = () => {
+    keepTranslation = !keepTranslation;
+    options.onKeepTranslationChange?.(keepTranslation);
+    update();
+  };
   corners.onclick = () => {
     rounded = !rounded;
     options.onRoundedChange?.(rounded);
@@ -303,7 +315,9 @@ export function showScreenshotPreview(
   actions.append(spinner, download);
   if (options.copyText) actions.append(copyText);
   actions.append(copy, divider, closeButton);
-  toolbar.append(corners, actions, toast);
+  toolbar.append(corners);
+  if (translation) toolbar.append(translation);
+  toolbar.append(actions, toast);
   dialog.append(style, toolbar, body, status);
 
   function close() {
@@ -409,6 +423,7 @@ export function showScreenshotPreview(
     if (target?.tagName === 'INPUT') return;
     const key = event.key.toLowerCase();
     if (key === 'h' && options.rerender) { event.preventDefault(); metrics.click(); }
+    else if (key === 'l' && translation) { event.preventDefault(); translation.click(); }
     else if (key === 'r') { event.preventDefault(); corners.click(); }
     else if (group.isConnected && (key === 'p' || /^[1-3]$/.test(key) || (group.contains(target) && ['arrowleft', 'arrowright'].includes(key)))) {
       const index = scopes.findIndex(option => option.id === scope);

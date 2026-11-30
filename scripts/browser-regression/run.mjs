@@ -235,7 +235,7 @@ async function openPage({ url, width = 1000, height = 700, scale = 1, dark = fal
       throw new Error(`Timed out waiting for ${description} (last: ${JSON.stringify(last)})`);
     },
     async key(key) {
-      const keys = { Enter: ['Enter', 13, '\r'], ' ': ['Space', 32, ' '] };
+      const keys = { Enter: ['Enter', 13, '\r'], ' ': ['Space', 32, ' '], l: ['KeyL', 76, 'l'] };
       const [code, vk, text] = keys[key];
       await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, text });
       await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk });
@@ -375,7 +375,7 @@ await step('X More menu (keyboard)', async () => {
     await page.waitFor(`${label} menu`, `return document.querySelectorAll('[role="menu"] .site-enhancer-menuitem').length === 4;`);
     await sleep(300); // Give the observer time to (wrongly) inject twice.
     equal(`${label}: copy items injected once, before native items`, await page.eval(`return ${items};`),
-      ['Copy post with link', 'Copy post text only', 'Copy post link', 'Copy as image or text…', 'Not interested', 'Follow']);
+      ['Copy post with link', 'Copy post text only', 'Copy post link', 'Screenshot post…', 'Not interested', 'Follow']);
     equal(`${label}: menu opened from keydown without a click`, await page.eval(`return window.__fixture;`), { caretClicks: 0, opens: ['keydown'] });
     check(`${label}: native height lock released`, await page.eval(`return document.querySelector('.fixture-height').getBoundingClientRect().height > 88;`));
     if (c === cases[0]) await page.shot('x-menu-keyboard-en');
@@ -415,7 +415,7 @@ await step('X screenshot preview and PNG copy', async () => {
         metrics.innerHTML = '<div role="group" style="height:24px">Metrics</div>';
         document.querySelector('#t1').append(metrics);
         const observer = new MutationObserver(() => {
-          const item = [...document.querySelectorAll('[role="menuitem"]')].find(node => node.textContent === 'Copy as image or text…');
+          const item = [...document.querySelectorAll('[role="menuitem"]')].find(node => node.textContent === 'Screenshot post…');
           if (!item) return;
           observer.disconnect();
           const select = () => {
@@ -475,6 +475,20 @@ await step('X screenshot preview and PNG copy', async () => {
       equal('header stays pinned inside the top border', after.toolbarTop, before.top + 1);
       check('omitting metrics shortens the preview', after.height < before.height, {before,after});
       check('short preview fits its canvas and body padding', Math.abs(after.gap - 20) <= 1, after);
+      if (menuDwellMs === 250) {
+        await page.click('.se-screenshot-preview .se-shot-close');
+        await page.eval(`document.querySelector('#t1 [data-testid="tweetText"]').insertAdjacentHTML('beforebegin',
+          '<div dir="ltr"><svg width="12" height="12"></svg><span>Translated from Japanese</span><button>Show original</button></div>')`);
+        await page.click('#t1 [data-testid="caret"]');
+        await page.waitFor('screenshot menu item', "return !!document.querySelector('[role=menu] .site-enhancer-menuitem:nth-child(4)')");
+        await page.click('[role=menu] .site-enhancer-menuitem:nth-child(4)');
+        const canvasHeight = `const dialog = document.querySelector('dialog[aria-label="Post screenshot"]');
+          return dialog?.querySelector('[data-copy]:enabled') && dialog.querySelector('canvas:not([data-outgoing])')?.height;`;
+        const omittedHeight = await page.waitFor('screenshot without attribution', canvasHeight);
+        await page.key('l');
+        const keptHeight = await page.waitFor('screenshot with attribution', canvasHeight);
+        check('L adds the translation note to the rendered screenshot', keptHeight > omittedHeight, { omittedHeight, keptHeight });
+      }
     } finally {
       await page.close();
     }
@@ -488,7 +502,7 @@ await step('X More menu (Chinese page)', async () => {
   await page.key(' ');
   await page.waitFor('menu', `return document.querySelectorAll('[role="menu"] .site-enhancer-menuitem').length === 4;`);
   equal('zh: labels follow the page language', await page.eval(`return [...document.querySelectorAll('.site-enhancer-menuitem')].map(i => i.textContent);`),
-    ['复制推文和链接', '仅复制推文文字', '复制推文链接', '复制为图片或文字…']);
+    ['复制推文和链接', '仅复制推文文字', '复制推文链接', '生成推文截图…']);
   await page.shot('x-menu-keyboard-zh');
   await page.close();
 });

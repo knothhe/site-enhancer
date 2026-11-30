@@ -102,7 +102,7 @@ test('changing options discards stale exports and handles encoding failure on th
   let failOriginal!: BlobCallback, failUpdated!: BlobCallback;
   original.toBlob = callback => { failOriginal = callback; };
   updated.toBlob = callback => { failUpdated = callback; };
-  let rerenderOptions: { hideMetrics: boolean; scope: ScreenshotScope } | undefined;
+  let rerenderOptions: { keepTranslation: boolean; hideMetrics: boolean; scope: ScreenshotScope } | undefined;
   const close = showScreenshotPreview(doc, Promise.resolve(original), trigger, {
     scopes: [{id:'post',count:1},{id:'parent',count:2}], scope:'parent',
     rerender: async opts => { rerenderOptions = opts; return updated; },
@@ -113,10 +113,14 @@ test('changing options discards stale exports and handles encoding failure on th
   const toggles = dialog.querySelectorAll<HTMLButtonElement>('button[aria-pressed]');
   assert.equal(toggles.length, 2);
   assert.equal(toggles[1].getAttribute('aria-pressed'),'false');
+  const key = new win.KeyboardEvent('keydown', { key: 'l', bubbles: true, cancelable: true });
+  dialog.dispatchEvent(key as unknown as Event);
+  assert.equal(key.defaultPrevented, false);
+  assert.equal(rerenderOptions, undefined);
   toggles[0].click();
   assert.equal(toggles[0].getAttribute('aria-pressed'),'true');
   assert.equal(doc.querySelector('canvas'),original);
-  assert.deepEqual(rerenderOptions, { hideMetrics: true, scope: 'parent' });
+  assert.deepEqual(rerenderOptions, { hideMetrics: true, scope: 'parent', keepTranslation: false });
   failOriginal(null);
   await new Promise(setImmediate);
   const copy = doc.querySelector<HTMLButtonElement>('[data-copy]')!;
@@ -291,5 +295,30 @@ test('T starts a clipboard write during the gesture while the image is loading',
   finish('');
   await new Promise(setImmediate);
   assert.equal(dialog.querySelector('.se-shot-toast')!.textContent, 'No text to copy');
+  close();
+});
+
+test('L toggles translation attribution and reuses the matching canvas when toggled back', async t => {
+  const { win, doc, trigger } = setup();
+  t.after(() => win.happyDOM.close());
+  const initial = doc.createElement('canvas'), updated = doc.createElement('canvas');
+  for (const canvas of [initial, updated]) canvas.toBlob = cb => cb(new Blob());
+  const changes: boolean[] = [], renders: boolean[] = [];
+  const close = showScreenshotPreview(doc, Promise.resolve(initial), trigger, {
+    hasTranslation: true, keepTranslation: true,
+    onKeepTranslationChange: value => changes.push(value),
+    rerender: async ({ keepTranslation }) => { renders.push(keepTranslation); return updated; },
+  });
+  const toggle = doc.querySelector<HTMLButtonElement>('[title="Keep translation note (L)"]')!;
+  assert.equal(toggle.previousElementSibling?.getAttribute('title'), 'Rounded corners (R)');
+  assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+  for (const [pressed, canvas] of [[false, updated], [true, initial]] as const) {
+    toggle.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'L', bubbles: true }) as unknown as Event);
+    await Promise.resolve();
+    assert.equal(toggle.getAttribute('aria-pressed'), String(pressed));
+    assert.equal(doc.querySelector('canvas:not([data-outgoing])'), canvas);
+  }
+  assert.deepEqual(changes, [false, true]);
+  assert.deepEqual(renders, [false]);
   close();
 });
