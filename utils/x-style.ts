@@ -38,7 +38,11 @@ const clean = `:root[${X_STYLE_ATTR}]`;
 const focus = `:root[${X_STYLE_ATTR}="reading"]`;
 
 const home = `[${X_PAGE_ATTR}="home"]`;
+const status = `[${X_PAGE_ATTR}="status"]`;
 const cell = '[data-testid="cellInnerDiv"]';
+// On a post page the conversation ends at X's "Discover more" heading row; later posts are unrelated recommendations.
+// Later controls such as "Show probable spam" still belong to the conversation.
+const discoverMore = `${cell}:has(h2):not(:has(article))`;
 const webPromotedRow = `${clean}[data-app-version] li[data-index]:has(article):not(:has(a[href*="/status/"][data-base-ui-tooltip-trigger]))`;
 const sidebar = '[data-testid="sidebarColumn"]';
 
@@ -74,6 +78,8 @@ ${clean} ${cell}:has(article[data-testid="tweet"]):not(:has(time)),
 ${clean}${home} ${cell}:has([data-testid="UserCell"]),
 ${clean}${home} ${cell}:has(h2):has(+ ${cell} [data-testid="UserCell"]),
 ${clean}${home} ${cell}:has(a[href^="/i/connect_people"]),
+${clean}${status} [data-testid="primaryColumn"] ${discoverMore},
+${clean}${status} [data-testid="primaryColumn"] ${discoverMore} ~ ${cell}:has(article),
 ${focus} ${sidebar},
 ${focus} header[role="banner"] :is(a[href$="/lists"], a[href^="/i/history"]),
 ${focus} [data-testid="tweet"] a[href$="/analytics"],
@@ -126,6 +132,12 @@ export function readCachedXStyle(): XStyle {
   }
 }
 
+/** Pages with page-specific clean rules: the Home timeline and a post's conversation. */
+export function xPageKind(pathname: string): 'home' | 'status' | undefined {
+  if (pathname === '/home') return 'home';
+  if (/^\/(?:\w+|i\/web)\/status\/\d+\/?$/.test(pathname)) return 'status';
+}
+
 const X_MODAL_SELECTOR = '[aria-modal="true"],[role="alertdialog"],[data-testid="confirmationSheetDialog"],[data-testid="sheetDialog"]';
 export const X_OVERLAY_SELECTOR = X_MODAL_SELECTOR + ',dialog[open],[role="dialog"],[role="menu"],[role="listbox"],[role="alert"],[role="tooltip"],[data-testid="HoverCard"],[data-testid="toast"]';
 
@@ -146,13 +158,13 @@ export function installXStyle(initial: XStyle = readCachedXStyle(), detail = fal
   (document.head ?? root).appendChild(style);
 
   let styleValue = initial;
-  let homePage = location.pathname === '/home';
+  let page = xPageKind(location.pathname);
   function restore() {
     const desired = detail ? 'clean' : styleValue;
     if (desired === 'original') root.removeAttribute(X_STYLE_ATTR);
     else if (root.getAttribute(X_STYLE_ATTR) !== desired) root.setAttribute(X_STYLE_ATTR, desired);
-    if (!homePage) root.removeAttribute(X_PAGE_ATTR);
-    else if (root.getAttribute(X_PAGE_ATTR) !== 'home') root.setAttribute(X_PAGE_ATTR, 'home');
+    if (!page) root.removeAttribute(X_PAGE_ATTR);
+    else if (root.getAttribute(X_PAGE_ATTR) !== page) root.setAttribute(X_PAGE_ATTR, page);
   }
   const stopRepairs = preserveWebStyles([style], [X_STYLE_ATTR, X_PAGE_ATTR], restore);
   function setStyle(value: XStyle) {
@@ -164,7 +176,7 @@ export function installXStyle(initial: XStyle = readCachedXStyle(), detail = fal
   }
 
   function setPage(pathname: string) {
-    homePage = pathname === '/home';
+    page = xPageKind(pathname);
     restore();
   }
 

@@ -2,7 +2,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
 import {
-  installXStyle, isXHost, isXOverlayRoute, isXStyle, readCachedXStyle,
+  installXStyle, isXHost, xPageKind, isXOverlayRoute, isXStyle, readCachedXStyle,
   X_PAGE_ATTR, X_STYLE_ATTR, X_STYLE_CACHE_KEY, X_STYLE_CSS, X_STYLE_OPTIONS, X_STYLES,
 } from '../utils/x-style.ts';
 
@@ -42,6 +42,8 @@ test('applies the cached style once and switches without duplicating the stylesh
   assert.equal(localStorage.getItem(X_STYLE_CACHE_KEY), 'original');
 
   xStyle.setPage('/someone/status/1');
+  assert.equal(root().getAttribute(X_PAGE_ATTR), 'status');
+  xStyle.setPage('/someone');
   assert.equal(root().hasAttribute(X_PAGE_ATTR), false);
   // The superseded instance must not undo the state owned by the newer one.
   xStyle.remove();
@@ -121,5 +123,37 @@ test('columns sidebar keeps search and trends visible while hiding promotions an
   for (const selector of ['#promoted', '#follow', 'aside', '[data-testid="placementTracking"]', 'nav']) {
     assert.equal(getComputedStyle(document.querySelector(selector)!).display, 'none', selector);
   }
+  style.remove();
+});
+
+test('page kinds cover Home and complete post routes only', () => {
+  assert.equal(xPageKind('/home'), 'home');
+  for (const path of ['/alice/status/1', '/alice/status/1/', '/i/web/status/1']) assert.equal(xPageKind(path), 'status', path);
+  for (const path of ['/alice', '/alice/status/1/photo/1', '/alice/status/1/likes', '/explore', '/home/x']) assert.equal(xPageKind(path), undefined, path);
+});
+
+test('post pages end at the conversation and hide the Discover more recommendations', () => {
+  document.body.innerHTML = `<div data-testid="primaryColumn">
+    <div data-testid="cellInnerDiv" id="focal"><article data-testid="tweet"><time>Now</time><h2>Article heading</h2></article></div>
+    <div data-testid="cellInnerDiv" id="reply"><article data-testid="tweet"><time>Now</time>Reply</article></div>
+    <div data-testid="cellInnerDiv" id="heading"><div><h2>Discover more</h2></div></div>
+    <div data-testid="cellInnerDiv" id="recommended"><article data-testid="tweet"><time>Now</time>Unrelated</article></div>
+    <div data-testid="cellInnerDiv" id="spam"><button>Show probable spam</button></div>
+  </div>`;
+  const style = installXStyle('clean');
+  // happy-dom caches computed styles across root attribute changes, so each state reads fresh nodes.
+  const html = document.body.innerHTML;
+  const display = (id: string) => getComputedStyle(document.getElementById(id)!).display;
+  const check = (path: string, hidden: string[]) => {
+    style.setPage(path);
+    document.body.innerHTML = html;
+    for (const id of ['focal', 'reply', 'heading', 'recommended', 'spam']) {
+      assert.equal(display(id) === 'none', hidden.includes(id), `${path}: ${id}`);
+    }
+  };
+  check('/alice', []);
+  check('/alice/status/1', ['heading', 'recommended']);
+  style.setStyle('original');
+  check('/alice/status/1', []);
   style.remove();
 });
