@@ -8,6 +8,7 @@ import { Window } from 'happy-dom';
 import { activeWidthPreset, adjustedFeedShare, columnGeometry, gutterPixels, DEFAULT_COLUMNS, parseColumnWidths, detailUrl, postPermalink, nativeVideoUrl, installXColumns, COLUMNS_WIDTH_KEY, COLUMNS_CSS, DETAIL_FRAME_CSS, STRUCTURE_GRACE_MS } from '../utils/x-columns.ts';
 
 import { installVideoPlayGate } from '../utils/x-video-gate.ts';
+import { X_STYLE_CSS } from '../utils/x-style.ts';
 import { QUOTE_REQUEST, QUOTE_URL, quoteComponentPath, normalizeQuoteUrl } from '../utils/x-quote.ts';
 
 let win: Window;
@@ -123,6 +124,30 @@ test('only outer timeline posts and navigable detail replies get the inset hover
     assert.ok(css.includes(post + ':hover::before{opacity:1;transition:opacity 120ms 120ms}'));
     assert.ok(css.includes('@media(prefers-reduced-motion:reduce){' + post + ':hover::before{transition:none}}'));
     if (css === COLUMNS_CSS) assert.ok(css.includes(post + '[data-site-enhancer-selected]::before{opacity:1;transition:none;background-color:color-mix'));
+  }
+});
+
+test('empty state uses the native sidebar only when it offers search or trends', () => {
+  // Explore keeps search and trends in its timeline; its sidebar holds only hidden promotions.
+  const rules = COLUMNS_CSS.split('\n');
+  const shown = rules.find(line => line.includes('[data-state="empty"]) [data-testid="sidebarColumn"]') && line.includes('display:flex'))!;
+  assert.ok(shown.includes('[data-testid="sidebarColumn"]:has(form[role="search"],[data-testid="trend"])'), shown);
+  const yielding = rules.filter(line => line.includes('#site-enhancer-columns') && line.includes('[data-testid="sidebarColumn"] form[role="search"]'));
+  assert.equal(yielding.length, 2);
+  for (const line of yielding) assert.ok(line.includes(':has([data-testid="sidebarColumn"] form[role="search"],[data-testid="sidebarColumn"] [data-testid="trend"])'), line);
+});
+
+test('no selector nests :has(), which browsers reject along with the whole rule', () => {
+  for (const css of [COLUMNS_CSS, DETAIL_FRAME_CSS, X_STYLE_CSS]) {
+    for (const rule of css.split('}')) {
+      const selector = rule.slice(0, rule.lastIndexOf('{'));
+      let depth = 0; let hasDepth: number[] = [];
+      for (let i = 0; i < selector.length; i++) {
+        if (selector.startsWith(':has(', i)) { assert.equal(hasDepth.length, 0, `nested :has() in ${selector.trim().slice(0, 160)}`); hasDepth.push(depth); depth++; i += 4; continue; }
+        if (selector[i] === '(') depth++;
+        else if (selector[i] === ')') { depth--; if (hasDepth.at(-1) === depth) hasDepth.pop(); }
+      }
+    }
   }
 });
 

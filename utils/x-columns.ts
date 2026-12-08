@@ -163,6 +163,10 @@ const TIMELINE_CELL = '[data-testid="cellInnerDiv"], article[data-testid="tweet"
 const SEARCH_SIDEBAR = `[data-testid="sidebarColumn"], ${WEB} main + aside`;
 const emptySidebar = `${SCOPE}:has(#site-enhancer-columns [data-state="empty"]) :is(${SEARCH_SIDEBAR})`;
 const SEARCH_FORM = 'form[role="search"]';
+// Explore keeps its search and trends in the timeline, leaving the sidebar with only hidden promotions.
+const USEFUL_SIDEBAR = `[data-testid="sidebarColumn"]:has(${SEARCH_FORM},[data-testid="trend"])`;
+// :has() cannot nest, so ancestors test for the same content with descendant selectors.
+const HAS_USEFUL_SIDEBAR = `:has([data-testid="sidebarColumn"] ${SEARCH_FORM},[data-testid="sidebarColumn"] [data-testid="trend"])`;
 const W = WEB + '[data-site-enhancer-columns]';
 const row = W + ' body > div > .flex:has(> div.grid > main)';
 export const COLUMNS_CSS = `
@@ -186,6 +190,11 @@ ${SCOPE}[data-site-enhancer-feed-scrolled] [data-site-enhancer-column-header]::a
 @media(prefers-reduced-motion:reduce){${feedHeader}::after,${detailToolbar}::after{transition:none}}
 ${SCOPE} [data-testid="primaryColumn"],${row} > div.grid > main:not(:has([data-testid="primaryColumn"])){box-sizing:border-box!important;padding-inline:var(--se-feed-gutter,0px)!important}
 ${SCOPE} [data-testid="primaryColumn"]{border-left:0!important;border-right:0!important}
+/* Fade the edges of an overflowing header tab strip toward its hidden tabs; static strips stay unmasked. */
+@property --se-tab-fade-start{syntax:"<length>";inherits:false;initial-value:0px}
+@property --se-tab-fade-end{syntax:"<length>";inherits:false;initial-value:0px}
+@keyframes se-tab-fade{0%{--se-tab-fade-start:0px;--se-tab-fade-end:32px}8%{--se-tab-fade-start:32px}92%{--se-tab-fade-end:32px}100%{--se-tab-fade-start:32px;--se-tab-fade-end:0px}}
+@supports (animation-timeline:scroll()){${SCOPE} [data-testid="primaryColumn"] [role="tablist"]{animation:se-tab-fade linear both;animation-timeline:scroll(self inline);mask-image:linear-gradient(to right,transparent,#000 var(--se-tab-fade-start),#000 calc(100% - var(--se-tab-fade-end)),transparent)}}
 ${cellStyles(SCOPE + ' ')}
 ${SCOPE} header[role="banner"]{width:var(--se-nav)!important;flex:0 0 var(--se-nav)!important}
 ${SCOPE} header[role="banner"] [data-testid="SideNav_NewTweet_Button"]{width:calc(var(--se-nav) - 24px)!important;min-width:0!important}
@@ -197,7 +206,7 @@ ${SCOPE} main[role="main"]{width:var(--se-feed)!important;max-width:var(--se-fee
 ${SCOPE} main[role="main"]>div,${SCOPE} div:has(>[data-testid="primaryColumn"]),${SCOPE} [data-testid="primaryColumn"]{width:100%!important;max-width:100%!important;min-width:0!important}
 ${SCOPE} [data-testid="primaryColumn"] .r-1ye8kvj:has(>section){max-width:none!important}
 ${SCOPE} [data-testid="sidebarColumn"]{display:none!important}
-${SCOPE}:has(#site-enhancer-columns [data-state="empty"]) [data-testid="sidebarColumn"]{display:flex!important;position:fixed!important;inset:0 0 0 auto!important;padding-top:var(--se-search-inset)!important;width:var(--se-detail)!important;max-width:none!important;margin:0!important;overflow:auto;padding-inline:16px;box-sizing:border-box}
+${SCOPE}:has(#site-enhancer-columns [data-state="empty"]) ${USEFUL_SIDEBAR}{display:flex!important;position:fixed!important;inset:0 0 0 auto!important;padding-top:var(--se-search-inset)!important;width:var(--se-detail)!important;max-width:none!important;margin:0!important;overflow:auto;padding-inline:16px;box-sizing:border-box}
 ${SCOPE}:has(#site-enhancer-columns [data-state="empty"]) :is(${SEARCH_SIDEBAR}) > :is(${SEARCH_FORM},:has(${SEARCH_FORM})){margin-block-start:var(--se-search-offset,0px)!important}
 ${SCOPE} [data-testid="sidebarColumn"]>div{width:100%!important;max-width:600px!important;margin-inline:auto!important}
 ${SCOPE} [data-testid="sidebarColumn"]>div div:is(:has(form[role="search"]),:has([data-testid="trend"])){width:100%!important;max-width:none!important;box-sizing:border-box}
@@ -211,8 +220,8 @@ ${emptySidebar} :is(form[role="search"].r-rs99b7,form[role="search"] .r-rs99b7,.
 /* X nests a square bordered box inside the rounded search pill; tint only the outer pill. */
 ${emptySidebar} form[role="search"] .r-rs99b7 .r-rs99b7{background-color:transparent!important}
 ${emptySidebar} :is(h2,[role="heading"]){margin-block-start:10px!important}
-${SCOPE}:has([data-testid="sidebarColumn"]) #site-enhancer-columns:has([data-state="empty"]){bottom:auto}
-${SCOPE}:has([data-testid="sidebarColumn"]) #site-enhancer-columns [data-state="empty"]{display:none}
+${SCOPE}${HAS_USEFUL_SIDEBAR} #site-enhancer-columns:has([data-state="empty"]){bottom:auto}
+${SCOPE}${HAS_USEFUL_SIDEBAR} #site-enhancer-columns [data-state="empty"]{display:none}
 /* X renders dialogs, menus, hover cards and toasts in #layers inside its z-index:0 app root; lift that root above the fixed panel while one is open. */
 ${SCOPE} #react-root>div:has(>div>#layers :is(${X_OVERLAY_SELECTOR})){z-index:6!important}
 /* The bottom-right drawers sit under the detail panel and would only flash over it while the app root is lifted. */
