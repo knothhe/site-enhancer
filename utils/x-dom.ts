@@ -1,6 +1,8 @@
 // x-web and responsive-web can coexist in separate documents of one tab.
 export const WEB = 'html[data-app-env][data-app-version]';
-export const COLUMN_MAIN = `main [data-testid="primaryColumn"], ${WEB} body > div > .flex > div + div.grid > main:has(+ aside)`;
+// x-web lays out the rail and content grid in either a flex row or a grid row.
+export const WEB_ROW = ':is(.flex,.grid):has(> div + div.grid > main)';
+export const COLUMN_MAIN = `main [data-testid="primaryColumn"], ${WEB} :is(.flex,.grid) > div + div.grid > main:has(+ aside)`;
 export const PRIMARY = `[data-testid="primaryColumn"], ${WEB} main`;
 export const POST = `[data-testid="tweet"], ${WEB} main article`;
 export const PRIMARY_POST = `[data-testid="primaryColumn"] [data-testid="tweet"], ${WEB} main article`;

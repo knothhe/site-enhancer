@@ -1,4 +1,4 @@
-import { PRIMARY as PRIMARY_COLUMN, PRIMARY_POST, POST, POST_LINK, TIMESTAMP, PLAYER, WEB, COLUMN_MAIN, focusedPost, isNativeRoute } from './x-dom.ts';
+import { PRIMARY as PRIMARY_COLUMN, PRIMARY_POST, POST, POST_LINK, TIMESTAMP, PLAYER, WEB, WEB_ROW, COLUMN_MAIN, focusedPost, isNativeRoute } from './x-dom.ts';
 import { copyToClipboard } from './clipboard.ts';
 import { DETAIL_READY_MESSAGE } from './x-detail-ready.ts';
 import { restoreVideoPosition } from './x-video-position.ts';
@@ -130,8 +130,11 @@ ${post}::before{content:"";position:absolute;inset:2px 6px;border-radius:12px;po
 ${post}:hover::before{opacity:1;transition:opacity 120ms 120ms}
 @media(prefers-reduced-motion:reduce){${post}:hover::before{transition:none}}`;
 }
+// The newer shell wraps the grid row in a full-page flex column.
+const webShell = 'div:has(> .flex > div.grid > main, > .grid > div.grid > main)';
 export const DETAIL_FRAME_CSS = `
-${WEB} body > div:has(> .flex > div.grid > main){max-width:none!important;padding:0!important;--x-main-column-width:100%!important}
+${WEB} ${webShell}{max-width:none!important;padding:0!important;--x-main-column-width:100%!important}
+${WEB} .grid:has(> div.grid > main){display:block!important}
 ${WEB} div:has(+ div.grid > main),${WEB} main + aside,${WEB} main :is([data-page-header],[data-top-chrome]),${WEB} [data-slot="xds-dock"]{display:none!important}
 ${WEB} div.grid:has(> main){display:block!important;max-width:none!important}
 html,body{min-width:0!important}
@@ -168,12 +171,12 @@ const USEFUL_SIDEBAR = `[data-testid="sidebarColumn"]:has(${SEARCH_FORM},[data-t
 // :has() cannot nest, so ancestors test for the same content with descendant selectors.
 const HAS_USEFUL_SIDEBAR = `:has([data-testid="sidebarColumn"] ${SEARCH_FORM},[data-testid="sidebarColumn"] [data-testid="trend"])`;
 const W = WEB + '[data-site-enhancer-columns]';
-const row = W + ' body > div > .flex:has(> div.grid > main)';
+const row = W + ' ' + WEB_ROW;
 export const COLUMNS_CSS = `
-${W} body > div:has(> .flex > div.grid > main){max-width:none!important;padding:0!important;overflow:visible!important;--x-main-column-width:var(--se-feed)!important;--x-timeline-max-width:var(--se-feed)}
-${row}{justify-content:flex-start!important}
-${row} > div:first-child,${row} > div:first-child > div{width:var(--se-nav)!important;flex:none!important;--x-sidebar-expanded:1!important}
-${W}[data-site-enhancer-compact-nav] body > div > .flex:has(> div.grid > main) > div:first-child > div{--x-sidebar-expanded:0!important;box-sizing:border-box;padding-inline:8px!important}
+${W} ${webShell}{max-width:none!important;padding:0!important;overflow:visible!important;--x-main-column-width:var(--se-feed)!important;--x-timeline-max-width:var(--se-feed)}
+${row}{justify-content:flex-start!important;grid-template-columns:var(--se-nav) minmax(0,1fr)!important}
+${row} > div:has(+ div.grid > main),${row} > div:has(+ div.grid > main) > div{width:var(--se-nav)!important;flex:none!important;--x-sidebar-expanded:1!important}
+${W}[data-site-enhancer-compact-nav] ${WEB_ROW} > div:has(+ div.grid > main) > div{--x-sidebar-expanded:0!important;box-sizing:border-box;padding-inline:8px!important}
 ${row} > div.grid{display:grid!important;grid-template-columns:var(--se-feed) var(--se-detail)!important;max-width:none!important;min-width:0!important}
 ${row} > div.grid > main{position:relative;isolation:isolate;margin:0!important}
 ${row} > div.grid > aside{display:none!important}
@@ -246,7 +249,7 @@ ${SCOPE}[data-site-enhancer-compact-nav] header[role="banner"] [data-testid="Sid
 /* Rail controls live outside X's app root and share the rail's hover state. */
 ${SCOPE} .se-rail-button{position:fixed;left:calc(var(--se-nav) - 52px);bottom:var(--se-rail-bottom);z-index:5;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--se-x-bg,var(--se-native-bg,#fff));color:var(--se-x-muted,var(--se-native-muted,#536471));cursor:pointer;opacity:0}
 ${SCOPE} #site-enhancer-layout-trigger{left:calc(var(--se-nav) - 96px);bottom:var(--se-layout-bottom)}
-${SCOPE}:has(header[role="banner"]:hover) .se-rail-button,${W}:has(body > div > .flex > div:first-child:hover + .grid > main) .se-rail-button,${SCOPE}:has(.se-rail-button:hover) .se-rail-button{opacity:1;transition:opacity 120ms 120ms}
+${SCOPE}:has(header[role="banner"]:hover) .se-rail-button,${W}:has(:is(.flex,.grid) > div:hover + div.grid > main) .se-rail-button,${SCOPE}:has(.se-rail-button:hover) .se-rail-button{opacity:1;transition:opacity 120ms 120ms}
 ${SCOPE} .se-rail-button:focus-visible,${SCOPE}:has(#site-enhancer-layout-menu) .se-rail-button{opacity:1}
 ${SCOPE} .se-rail-button[hidden]{display:none}
 ${SCOPE}[data-site-enhancer-compact-nav]{--se-layout-bottom:calc(var(--se-rail-bottom) + 44px)}

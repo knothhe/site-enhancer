@@ -2243,6 +2243,23 @@ test('x-web mounts after streaming, copies only the selected post and keeps unsu
   assert.ok(panel());
 });
 
+test('x-web mounts columns in the nested grid shell and opens a post without leaving home', async () => {
+  const root = document.documentElement;
+  root.setAttribute('data-app-env', 'test');
+  root.setAttribute('data-app-version', 'fixture');
+  document.body.innerHTML = `<div class="flex"><div class="grid">
+    <div><nav></nav></div><div class="grid"><main><article>
+      <a href="/example/status/101"><time>Today</time></a>
+    </article></main><aside></aside></div>
+  </div></div>`;
+  start();
+  await win.happyDOM.waitUntilComplete();
+  assert.ok(root.hasAttribute('data-site-enhancer-columns'));
+  assert.ok(click('article a').defaultPrevented);
+  assert.equal(document.querySelector('iframe')?.src, 'https://x.com/example/status/101');
+  assert.equal(win.location.pathname, '/home');
+});
+
 test('a column missing between routes keeps the layout, and a lasting absence returns to native', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const layout = start();
