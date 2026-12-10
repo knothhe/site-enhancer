@@ -2331,3 +2331,8 @@ test('detail multi-video post prioritizes first focal video, resolves reply dest
   assert.equal(opened.mock.calls[0].arguments[0], 'https://x.com/carol/status/456');
   assert.equal(navigate.mock.callCount(), 0);
 });
+
+test('hides the focus ring of the opened post but keeps it on replies', () => {
+  assert.ok(DETAIL_FRAME_CSS.includes('main [data-navigation-stop][tabindex="-1"]:focus-visible{outline:none!important}'));
+  assert.doesNotMatch(DETAIL_FRAME_CSS, /\[tabindex="0"\][^{}]*:focus-visible/);
+});

@@ -128,6 +128,9 @@ const feedPost = `:is(${feedArticle},${wrappedPost})`;
 const selectedPost = `:is(${feedArticle}[data-site-enhancer-selected],${webRow}:has(> article[data-site-enhancer-selected]))`;
 // Replies are navigable posts. The expanded focal article has no link tab stop.
 const replyPost = `:is([data-testid="primaryColumn"] ${outerTweet}[tabindex="0"],${wrappedPost})`;
+// X focuses the opened post by script on load, which counts as :focus-visible and rings the whole post.
+// It is not a tab stop, so only replies need a keyboard focus ring.
+const focusedFocal = `${WEB} main [data-navigation-stop][tabindex="-1"]:focus-visible`;
 function postHoverCss(post: string) {
   return `
 ${post}{position:relative;isolation:isolate;background-color:transparent!important}
@@ -155,6 +158,7 @@ ${focal} .r-1igl3o0.r-rull8r.r-qklmqi${outsideCards}{border-bottom-width:0!impor
 @property --se-detail-thumb{syntax:"<color>";inherits:false;initial-value:transparent}
 html{scrollbar-width:thin;scrollbar-color:var(--se-detail-thumb) transparent}
 ${postHoverCss(replyPost)}
+${focusedFocal}{outline:none!important}
 html{--se-hover-tint:var(--se-frame-hover-tint,3%)}
 html:is([data-theme="dark"],[data-site-enhancer-x-tone="dark"]){--se-hover-tint:5%}
 html:hover{--se-detail-thumb:#8885;transition:--se-detail-thumb 120ms 120ms}
