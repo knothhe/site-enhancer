@@ -120,9 +120,14 @@ ${scope}${cell} :is(h2,[role="heading"]):not(article *){margin-block-start:10px!
 const focal = 'article[data-testid="tweet"][tabindex="-1"]';
 const outsideCards = `:not(${embedded},${embedded} *,article article *)`;
 const outerTweet = 'article[data-testid="tweet"]:not(article article)';
-const feedPost = `:is([data-testid="primaryColumn"] ${outerTweet},${WEB} main article:not(article article))`;
+// On x-web the clickable row owns the padding and native hover; its article starts at the avatar.
+const webRow = `${WEB} main ${POST_LINK}:not(article *)`;
+const wrappedPost = `${webRow}:has(> article)`;
+const feedArticle = `:is([data-testid="primaryColumn"] ${outerTweet},${WEB} main article:not(article article,${POST_LINK} > article))`;
+const feedPost = `:is(${feedArticle},${wrappedPost})`;
+const selectedPost = `:is(${feedArticle}[data-site-enhancer-selected],${webRow}:has(> article[data-site-enhancer-selected]))`;
 // Replies are navigable posts. The expanded focal article has no link tab stop.
-const replyPost = `:is([data-testid="primaryColumn"] ${outerTweet}[tabindex="0"],${WEB} main ${POST_LINK}>article:not(article article))`;
+const replyPost = `:is([data-testid="primaryColumn"] ${outerTweet}[tabindex="0"],${wrappedPost})`;
 function postHoverCss(post: string) {
   return `
 ${post}{position:relative;isolation:isolate;background-color:transparent!important}
@@ -231,7 +236,7 @@ ${SCOPE} #react-root>div:has(>div>#layers :is(${X_OVERLAY_SELECTOR})){z-index:6!
 ${SCOPE} #layers :is([data-testid="GrokDrawer"],[data-testid="chat-drawer-root"],[data-testid="DMDrawer"]){display:none!important}
 ${SCOPE}:has(#site-enhancer-columns[data-dark]){--se-selection-tint:10%;--se-hover-tint:5%;--se-module-tint:4%}
 ${postHoverCss(`${SCOPE} ${feedPost}`)}
-${SCOPE} ${feedPost}[data-site-enhancer-selected]::before{opacity:1;transition:none;background-color:color-mix(in srgb,var(--se-x-accent,#1d9bf0) var(--se-selection-tint,7%),transparent)}
+${SCOPE} ${selectedPost}::before{opacity:1;transition:none;background-color:color-mix(in srgb,var(--se-x-accent,#1d9bf0) var(--se-selection-tint,7%),transparent)}
 /* Compact navigation keeps every glyph on the same 24px / 48px grid. */
 ${SCOPE}[data-site-enhancer-compact-nav] header[role="banner"]>div>div>div{padding-left:0!important;padding-right:0!important;align-items:center!important}
 ${SCOPE}[data-site-enhancer-compact-nav] header[role="banner"] nav{width:100%!important;align-items:center!important;gap:4px!important}

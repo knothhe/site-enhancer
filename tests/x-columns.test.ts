@@ -118,12 +118,15 @@ test('only outer timeline posts and navigable detail replies get the inset hover
     assert.ok(post.includes('[data-testid="primaryColumn"] article[data-testid="tweet"]:not(article article)'));
     if (css === DETAIL_FRAME_CSS) {
       assert.ok(post.includes(':not(article article)[tabindex="0"]'));
-      assert.ok(post.includes('[role="link"][data-href]>article:not(article article)'));
+      assert.ok(post.includes('[role="link"][data-href]:not(article *):has(> article)'));
     }
     assert.ok(css.includes(post + '::before{content:"";position:absolute;inset:2px 6px;border-radius:12px;pointer-events:none;z-index:-1;opacity:0'));
     assert.ok(css.includes(post + ':hover::before{opacity:1;transition:opacity 120ms 120ms}'));
     assert.ok(css.includes('@media(prefers-reduced-motion:reduce){' + post + ':hover::before{transition:none}}'));
-    if (css === COLUMNS_CSS) assert.ok(css.includes(post + '[data-site-enhancer-selected]::before{opacity:1;transition:none;background-color:color-mix'));
+    if (css === COLUMNS_CSS) {
+      assert.ok(post.includes('article:not(article article,[role="link"][data-href] > article)'));
+      assert.ok(css.includes('[role="link"][data-href]:not(article *):has(> article[data-site-enhancer-selected]))::before{opacity:1;transition:none;background-color:color-mix'));
+    }
   }
 });
 
