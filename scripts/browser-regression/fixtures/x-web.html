@@ -2,11 +2,17 @@
 <html lang="en" data-app-env="test" data-app-version="fixture" data-theme="light">
 <head><meta charset="utf-8"><style>
 *{box-sizing:border-box}body{margin:0}.flex{display:flex}.grid{display:grid;flex:1}.grid>main{min-width:0}
+[data-page-header]{height:56px}
+[role="article"][data-href]{padding:12px 16px}
+aside .sticky{position:sticky;top:0;padding-top:12px}
+aside header.sticky{margin-top:-12px;padding-bottom:8px}
+aside form{height:40px}
+aside section{min-height:100vh}
 </style></head>
 <body><div><div class="flex"><div><div><nav data-rail-overflow><a href="/home">Home</a></nav></div></div>
 <div class="grid"><main><header data-page-header>Timeline</header>
 <div id="urt:fixture"><ul><li data-index="0">
-<div role="link" data-navigation-stop data-href="/example/status/101" tabindex="0">
+<div role="article" data-navigation-stop data-href="/example/status/101" tabindex="0">
 <a aria-hidden="true" href="/example/status/101"></a>
 <article><a href="/example/status/101" data-base-ui-tooltip-trigger>Today</a>
 <button data-slot="xds-menu-trigger" aria-haspopup="menu"><svg><use href="#icon-more-dots-hor"></use></svg></button>
@@ -15,5 +21,8 @@
 <a aria-hidden="true" href="/quoted/status/202"></a><article><div dir="auto" lang="en">Quoted text</div></article></div>
 <div><img src="https://pbs.twimg.com/media/example" alt="Sample"><a href="/example/status/101/photo/1">Photo</a></div>
 <div class="relative isolate aspect-video"><video></video></div><button data-engagement-action="reply">Reply</button>
-</article></div></li></ul></div></main><aside><form role="search"></form></aside>
+</article></div></li></ul></div></main><aside><div><div class="sticky">
+<header class="sticky"><form role="search"><input aria-label="Search"></form></header>
+<section><h2>Trends</h2></section>
+</div></div></aside>
 </div></div></div></body></html>

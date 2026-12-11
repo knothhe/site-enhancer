@@ -181,6 +181,7 @@ const USEFUL_SIDEBAR = `[data-testid="sidebarColumn"]:has(${SEARCH_FORM},[data-t
 const HAS_USEFUL_SIDEBAR = `:has([data-testid="sidebarColumn"] ${SEARCH_FORM},[data-testid="sidebarColumn"] [data-testid="trend"])`;
 const W = WEB + '[data-site-enhancer-columns]';
 const row = W + ' ' + WEB_ROW;
+const emptyWebSidebar = `${W}:has(#site-enhancer-columns [data-state="empty"]) main + aside`;
 export const COLUMNS_CSS = `
 ${W} ${webShell}{max-width:none!important;padding:0!important;overflow:visible!important;--x-main-column-width:var(--se-feed)!important;--x-timeline-max-width:var(--se-feed)}
 ${row}{justify-content:flex-start!important;grid-template-columns:var(--se-nav) minmax(0,1fr)!important}
@@ -189,7 +190,9 @@ ${W}[data-site-enhancer-compact-nav] ${WEB_ROW} > div:has(+ div.grid > main) > d
 ${row} > div.grid{display:grid!important;grid-template-columns:var(--se-feed) var(--se-detail)!important;max-width:none!important;min-width:0!important}
 ${row} > div.grid > main{position:relative;isolation:isolate;margin:0!important}
 ${row} > div.grid > aside{display:none!important}
-${W}:has(#site-enhancer-columns [data-state="empty"]) main + aside{display:flex!important;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;margin-top:0;padding-top:var(--se-search-inset)!important}
+${emptyWebSidebar}{display:flex!important;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;margin-top:0;padding-top:max(0px,calc((var(--se-column-header-height,54px) - var(--se-web-search-height,40px)) / 2))!important}
+${emptyWebSidebar} > :is(${SEARCH_FORM},:has(${SEARCH_FORM})){margin-block-start:0!important}
+${emptyWebSidebar} .sticky:has(${SEARCH_FORM}){top:0!important;margin-block-start:0!important;padding-block-start:0!important}
 ${W}:has(main + aside) #site-enhancer-columns:has([data-state="empty"]){bottom:auto}
 ${W}:has(main + aside) #site-enhancer-columns [data-state="empty"]{display:none}
 ${W} body > [data-base-ui-portal]{position:relative;z-index:6}
@@ -219,7 +222,7 @@ ${SCOPE} main[role="main"]>div,${SCOPE} div:has(>[data-testid="primaryColumn"]),
 ${SCOPE} [data-testid="primaryColumn"] .r-1ye8kvj:has(>section){max-width:none!important}
 ${SCOPE} [data-testid="sidebarColumn"]{display:none!important}
 ${SCOPE}:has(#site-enhancer-columns [data-state="empty"]) ${USEFUL_SIDEBAR}{display:flex!important;position:fixed!important;inset:0 0 0 auto!important;padding-top:var(--se-search-inset)!important;width:var(--se-detail)!important;max-width:none!important;margin:0!important;overflow:auto;padding-inline:16px;box-sizing:border-box}
-${SCOPE}:has(#site-enhancer-columns [data-state="empty"]) :is(${SEARCH_SIDEBAR}) > :is(${SEARCH_FORM},:has(${SEARCH_FORM})){margin-block-start:var(--se-search-offset,0px)!important}
+${SCOPE}:has(#site-enhancer-columns [data-state="empty"]) [data-testid="sidebarColumn"] > :is(${SEARCH_FORM},:has(${SEARCH_FORM})){margin-block-start:var(--se-search-offset,0px)!important}
 ${SCOPE} [data-testid="sidebarColumn"]>div{width:100%!important;max-width:600px!important;margin-inline:auto!important}
 ${SCOPE} [data-testid="sidebarColumn"]>div div:is(:has(form[role="search"]),:has([data-testid="trend"])){width:100%!important;max-width:none!important;box-sizing:border-box}
 ${SCOPE} [data-testid="sidebarColumn"]>div>div{position:static!important}
@@ -444,7 +447,8 @@ export function installXColumns(options: {
   let selectedOffset: number | undefined;
   let locatePending = false;
   function emphasize(article: Element) {
-    article.animate?.([{ outline: '2px solid var(--se-x-accent,#1d9bf0)' }, { outline: '2px solid transparent' }], 650);
+    const row = article.parentElement?.matches(POST_LINK) ? article.parentElement : article;
+    row.animate?.([{ outline: '2px solid var(--se-x-accent,#1d9bf0)' }, { outline: '2px solid transparent' }], 650);
   }
   let selectedArticle: Element | undefined;
   let bodyObserver: MutationObserver | undefined;
@@ -1182,9 +1186,17 @@ export function installXColumns(options: {
           sidebar.addEventListener('scrollend', scheduleSearchAlignment);
         }
       }
+      if (!sidebar || !form) return;
+      // x-web pins the form independently of the surrounding trends. Size the
+      // pane's top padding from the form height; moving its parent only shifts the trends.
+      if (sidebar.matches('main + aside')) {
+        const height = form.getBoundingClientRect().height;
+        if (height) root.style.setProperty('--se-web-search-height', `${height}px`);
+        return;
+      }
       // A sticky search wrapper changes the form's visual offset while scrolled.
       // Recheck at scroll end when the sidebar returns to its natural top.
-      if (!sidebar || !form || sidebar.scrollTop) return;
+      if (sidebar.scrollTop) return;
       const rect = form.getBoundingClientRect();
       if (!rect.height) return;
       const headerHeight = parseFloat(root.style.getPropertyValue('--se-column-header-height')) || 54;
@@ -1350,7 +1362,7 @@ export function installXColumns(options: {
     localize = [];
     lastStatus = undefined;
     for (const name of ['data-site-enhancer-columns', 'data-site-enhancer-compact-nav', 'data-site-enhancer-resizing']) root.removeAttribute(name);
-    for (const name of ['--se-native-bg', '--se-native-text', '--se-native-muted', '--se-nav', '--se-feed', '--se-feed-gutter', '--se-detail', '--se-column-header-height', '--se-search-offset']) root.style.removeProperty(name);
+    for (const name of ['--se-native-bg', '--se-native-text', '--se-native-muted', '--se-nav', '--se-feed', '--se-feed-gutter', '--se-detail', '--se-column-header-height', '--se-search-offset', '--se-web-search-height']) root.style.removeProperty(name);
   }
   function refresh() {
     if (disposed) return;
@@ -1400,7 +1412,9 @@ export function installXColumns(options: {
   function openFromClick(event: MouseEvent) {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const target = event.target && (event.target as Element).nodeType === 1 ? event.target as Element : undefined;
-    if (!target?.closest(PRIMARY_COLUMN) || !target.closest(POST)) return;
+    if (!target?.closest(PRIMARY_COLUMN)) return;
+    const article = target.closest(POST) ?? focusedPost(target.closest(POST_LINK));
+    if (!article) return;
     if ((panel && active()) || mediaEnhanced) {
       if (media.handleClick(event)) return;
     }
@@ -1408,7 +1422,6 @@ export function installXColumns(options: {
     if (target.closest(PLAYER) || target.closest('button,[role="button"],input,textarea,select,video,[data-testid="videoComponent"],[contenteditable="true"]')) return;
     if (target.ownerDocument.defaultView?.getSelection()?.toString()) return;
     const link = target.closest<HTMLAnchorElement>('a[href]');
-    const article = target.closest('article')!;
     const card = target.closest('[role="link"]:not(a)');
     // Never fall back to the outer post for an anchorless card. If X changes
     // its component shape, leave the native card interaction intact.

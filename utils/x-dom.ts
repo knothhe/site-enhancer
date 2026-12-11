@@ -6,7 +6,7 @@ export const COLUMN_MAIN = `main [data-testid="primaryColumn"], ${WEB} :is(.flex
 export const PRIMARY = `[data-testid="primaryColumn"], ${WEB} main`;
 export const POST = `[data-testid="tweet"], ${WEB} main article`;
 export const PRIMARY_POST = `[data-testid="primaryColumn"] [data-testid="tweet"], ${WEB} main article`;
-export const POST_LINK = '[role="link"][data-href]';
+export const POST_LINK = ':is([role="link"],[role="article"])[data-href]';
 export const TIMESTAMP = 'a[href*="/status/"]:is(:has(time),[data-base-ui-tooltip-trigger])';
 export const TEXT = '[data-testid="tweetText"],div[dir="auto"][lang]';
 export const MENU_TRIGGER = '[data-testid="caret"],button[data-slot="xds-menu-trigger"][aria-haspopup="menu"]:has(use[href="#icon-more-dots-hor"])';

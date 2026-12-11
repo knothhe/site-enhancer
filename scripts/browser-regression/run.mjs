@@ -309,6 +309,28 @@ await step('x-web columns and native layout fallback', async () => {
     await page.waitFor('column panel', "return document.querySelector('#site-enhancer-columns')?.isConnected");
     equal('main edge meets details', await page.eval(`return Math.round(document.querySelector('main').getBoundingClientRect().right -
       document.querySelector('#site-enhancer-columns').getBoundingClientRect().left);`), 0);
+    check('sticky search stays aligned with trends visible after repeated layout updates', await page.eval(`
+      for (let i = 0; i < 12; i++) {
+        window.dispatchEvent(new Event('resize'));
+        await new Promise(requestAnimationFrame);
+      }
+      const form = document.querySelector('aside form').getBoundingClientRect();
+      const trends = document.querySelector('aside h2').getBoundingClientRect();
+      const header = document.querySelector('[data-page-header]').getBoundingClientRect();
+      return Math.abs(form.top + form.height / 2 - header.height / 2) <= 1 &&
+        trends.top >= form.bottom && trends.bottom <= innerHeight;
+    `));
+    await page.click('a[data-base-ui-tooltip-trigger]');
+    check('selection covers the padded post row including its contents', await page.eval(`
+      const row = document.querySelector('[role="article"][data-href]');
+      const article = row.querySelector('article');
+      const highlight = getComputedStyle(row, '::before');
+      return article.hasAttribute('data-site-enhancer-selected') && highlight.content !== 'none' &&
+        highlight.opacity === '1' && parseFloat(highlight.width) > article.getBoundingClientRect().width &&
+        parseFloat(highlight.height) > article.getBoundingClientRect().height &&
+        getComputedStyle(article, '::before').content === 'none';
+    `));
+    await page.click('.se-column-toolbar button[aria-label="Close"]');
     check('video viewer installed', await page.eval("return !!document.querySelector('[data-site-enhancer-video-expand]')"));
     await page.eval(`document.querySelector('[data-slot="xds-menu-trigger"]').onpointerdown = () => {
       const portal = document.createElement('div');

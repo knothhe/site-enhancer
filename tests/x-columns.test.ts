@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { getTweetData } from '../utils/x-menu.ts';
-import { PRIMARY } from '../utils/x-dom.ts';
+import { POST_LINK, PRIMARY } from '../utils/x-dom.ts';
 import { DETAIL_READY_MESSAGE, observeDetailReady } from '../utils/x-detail-ready.ts';
 import { test, beforeEach, afterEach, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -118,14 +118,14 @@ test('only outer timeline posts and navigable detail replies get the inset hover
     assert.ok(post.includes('[data-testid="primaryColumn"] article[data-testid="tweet"]:not(article article)'));
     if (css === DETAIL_FRAME_CSS) {
       assert.ok(post.includes(':not(article article)[tabindex="0"]'));
-      assert.ok(post.includes('[role="link"][data-href]:not(article *):has(> article)'));
+      assert.ok(post.includes(`${POST_LINK}:not(article *):has(> article)`));
     }
     assert.ok(css.includes(post + '::before{content:"";position:absolute;inset:2px 6px;border-radius:12px;pointer-events:none;z-index:-1;opacity:0'));
     assert.ok(css.includes(post + ':hover::before{opacity:1;transition:opacity 120ms 120ms}'));
     assert.ok(css.includes('@media(prefers-reduced-motion:reduce){' + post + ':hover::before{transition:none}}'));
     if (css === COLUMNS_CSS) {
-      assert.ok(post.includes('article:not(article article,[role="link"][data-href] > article)'));
-      assert.ok(css.includes('[role="link"][data-href]:not(article *):has(> article[data-site-enhancer-selected]))::before{opacity:1;transition:none;background-color:color-mix'));
+      assert.ok(post.includes(`article:not(article article,${POST_LINK} > article)`));
+      assert.ok(css.includes(`${POST_LINK}:not(article *):has(> article[data-site-enhancer-selected]))::before{opacity:1;transition:none;background-color:color-mix`));
     }
   }
 });
@@ -1069,50 +1069,71 @@ test('detail toolbar follows the measured native header and releases its alignme
   assert.equal(document.documentElement.style.getPropertyValue('--se-column-header-height'), '');
 });
 
-for (const xweb of [false, true]) {
-  test(`empty search aligns after streaming, resize and reopening (${xweb ? 'x-web' : 'responsive-web'})`, async () => {
-    if (xweb) {
-      document.documentElement.setAttribute('data-app-env', 'test');
-      document.documentElement.setAttribute('data-app-version', 'fixture');
-    }
-    const header = document.createElement('header');
-    header.setAttribute('data-page-header', '');
-    let height = 54;
-    header.getBoundingClientRect = () => ({ top: 0, height } as DOMRect);
-    document.querySelector('[data-testid="primaryColumn"]')!.prepend(header);
-    const controller = start();
-    await win.happyDOM.waitUntilComplete();
-    const sidebar = document.createElement(xweb ? 'aside' : 'div');
-    if (!xweb) sidebar.dataset.testid = 'sidebarColumn';
-    sidebar.innerHTML = '<div><form role="search"></form></div>';
-    const form = sidebar.querySelector('form')!;
-    const offset = () => parseFloat(document.documentElement.style.getPropertyValue('--se-search-offset')) || 0;
-    let nativeTop = 19.5;
-    form.getBoundingClientRect = () => ({ top: nativeTop + offset(), height: 44 } as DOMRect);
-    document.querySelector('main')!.after(sidebar);
-    await win.happyDOM.waitUntilComplete();
-    assert.equal(form.getBoundingClientRect().top + 22, height / 2);
-    const initialOffset = offset();
-    sidebar.scrollTop = 80;
-    nativeTop = 28;
+test('responsive-web search aligns after streaming, resize and reopening', async () => {
+  const header = document.createElement('header');
+  header.setAttribute('data-page-header', '');
+  let height = 54;
+  header.getBoundingClientRect = () => ({ top: 0, height } as DOMRect);
+  document.querySelector('[data-testid="primaryColumn"]')!.prepend(header);
+  const controller = start();
+  await win.happyDOM.waitUntilComplete();
+  const sidebar = document.createElement('div');
+  sidebar.dataset.testid = 'sidebarColumn';
+  sidebar.innerHTML = '<div><form role="search"></form></div>';
+  const form = sidebar.querySelector('form')!;
+  const offset = () => parseFloat(document.documentElement.style.getPropertyValue('--se-search-offset')) || 0;
+  let nativeTop = 19.5;
+  form.getBoundingClientRect = () => ({ top: nativeTop + offset(), height: 44 } as DOMRect);
+  document.querySelector('main')!.after(sidebar);
+  await win.happyDOM.waitUntilComplete();
+  assert.equal(form.getBoundingClientRect().top + 22, height / 2);
+  const initialOffset = offset();
+  sidebar.scrollTop = 80;
+  nativeTop = 28;
+  win.dispatchEvent(new win.Event('resize'));
+  await win.happyDOM.waitUntilComplete();
+  assert.equal(offset(), initialOffset, 'a scrolled sticky form is not a layout measurement');
+  sidebar.scrollTop = 0;
+  sidebar.dispatchEvent(new win.Event('scrollend') as unknown as Event);
+  await win.happyDOM.waitUntilComplete();
+  assert.equal(form.getBoundingClientRect().top + 22, height / 2);
+  selectDetail(123);
+  nativeTop = 24;
+  height = 64;
+  click('.se-column-toolbar [aria-label="关闭"]');
+  controller.onNavigate();
+  await win.happyDOM.waitUntilComplete();
+  assert.equal(form.getBoundingClientRect().top + 22, height / 2);
+  controller.setEnabled(false);
+  assert.equal(offset(), 0);
+});
+
+test('x-web sticky search never shifts the sidebar contents during layout updates', async () => {
+  const root = document.documentElement;
+  root.setAttribute('data-app-env', 'test');
+  root.setAttribute('data-app-version', 'fixture');
+  const controller = start();
+  const sidebar = document.createElement('aside');
+  sidebar.innerHTML = '<div><div class="sticky"><form role="search"></form></div></div>';
+  const form = sidebar.querySelector('form')!;
+  let height = 40;
+  form.getBoundingClientRect = () => ({ top: 18, height } as DOMRect);
+  document.querySelector('main')!.after(sidebar);
+  await win.happyDOM.waitUntilComplete();
+  for (let i = 0; i < 3; i++) {
     win.dispatchEvent(new win.Event('resize'));
     await win.happyDOM.waitUntilComplete();
-    assert.equal(offset(), initialOffset, 'a scrolled sticky form is not a layout measurement');
-    sidebar.scrollTop = 0;
-    sidebar.dispatchEvent(new win.Event('scrollend') as unknown as Event);
-    await win.happyDOM.waitUntilComplete();
-    assert.equal(form.getBoundingClientRect().top + 22, height / 2);
-    selectDetail(123);
-    nativeTop = 24;
-    height = 64;
-    click('.se-column-toolbar [aria-label="关闭"]');
-    controller.onNavigate();
-    await win.happyDOM.waitUntilComplete();
-    assert.equal(form.getBoundingClientRect().top + 22, height / 2);
-    controller.setEnabled(false);
-    assert.equal(offset(), 0);
-  });
-}
+    assert.equal(root.style.getPropertyValue('--se-search-offset'), '');
+  }
+  assert.equal(root.style.getPropertyValue('--se-web-search-height'), '40px');
+  selectDetail(123);
+  height = 44;
+  click('.se-column-toolbar [aria-label="关闭"]');
+  await win.happyDOM.waitUntilComplete();
+  assert.equal(root.style.getPropertyValue('--se-web-search-height'), '44px');
+  controller.setEnabled(false);
+  assert.equal(root.style.getPropertyValue('--se-web-search-height'), '');
+});
 
 test('loading and updating the timeline does not rediscover the header until it appears', async t => {
   const primary = document.querySelector('[data-testid="primaryColumn"]')!;
@@ -2234,6 +2255,12 @@ test('x-web mounts after streaming, copies only the selected post and keeps unsu
   const wrapper = post.parentElement!;
   wrapper.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }) as unknown as Event);
   assert.equal(document.querySelector('iframe')?.src, 'https://x.com/example/status/101');
+  for (const role of ['article', 'link']) {
+    click('.se-column-toolbar [aria-label="关闭"]');
+    wrapper.setAttribute('role', role);
+    assert.ok(click('main [data-navigation-stop]').defaultPrevented, 'clicking row padding opens details');
+    assert.ok(post.hasAttribute('data-site-enhancer-selected'));
+  }
   assert.ok(click('article article div').defaultPrevented);
   assert.ok([...document.querySelectorAll('iframe')].some(frame => frame.src.endsWith('/quoted/status/202')));
   for (const path of ['/settings/account', '/messages', '/i/chat/1', '/i/grok']) {
