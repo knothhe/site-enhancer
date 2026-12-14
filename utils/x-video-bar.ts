@@ -1,9 +1,12 @@
 import { isGifVideo } from './x-video-playback.ts';
 import type { SpeedControl } from './x-video-speed.ts';
+import { untranslatable } from './untranslatable.ts';
 
 const expanded = '[data-site-enhancer-video-expanded]';
 const captions = '[data-readomi-subtitles],[data-testid="videoCaptions"],[data-testid="captions"],.vjs-text-track-display';
-const control = 'button,[role=slider],.se-video-bar,.se-image-shortcuts,.se-speed';
+const control = 'button,[role=slider],.se-video-bar,.se-image-shortcuts,.se-speed,[data-readomi-video-controls]';
+// Readomi's dock sits in .se-video-row; while its menu is open the dock is a portal on <html>.
+const readomiMenu = '[data-readomi-video-controls][data-placement="portal"]:not([data-hidden])';
 
 export const VIDEO_BAR_CSS = `
 .se-video-chrome{transition:opacity 200ms}
@@ -13,8 +16,8 @@ ${expanded}[data-se-idle] .se-video-chrome *{pointer-events:none}
 ${expanded} [data-se-native-controls]{display:none!important}
 /* X's overlay (mini UI badge, time label or full controls) is the videoComponent child beside
  * the video. Hide it unconditionally: X briefly re-renders it without buttons on play/pause.
- * Readomi mounts its captions and toolbar on the player itself, outside this subtree. */
-${expanded} [data-testid="videoComponent"]>div:not(:has(video)){display:none!important}
+ * Our chrome also lives in videoComponent, where Readomi looks for the playback row. */
+${expanded} [data-testid="videoComponent"]>div:not(:has(video)):not(.se-video-chrome){display:none!important}
 ${expanded} video::-webkit-media-controls{display:none!important}
 ${expanded}{--se-control-size:96px;--se-video-bar-height:var(--se-control-size)}
 ${expanded}[data-se-idle]{--se-video-bar-height:0px}
@@ -64,7 +67,7 @@ export function mountVideoBar(player: HTMLElement, chrome: HTMLElement, video: H
   const events = new view.AbortController();
   const { signal } = events;
   const gif = isGifVideo(video);
-  const bar = doc.createElement('div'); bar.className = 'se-video-bar';
+  const bar = untranslatable(doc.createElement('div')); bar.classList.add('se-video-bar');
   const row = doc.createElement('div'); row.className = 'se-video-row';
   function button(action: () => void) {
     const el = doc.createElement('button');
@@ -182,7 +185,8 @@ export function mountVideoBar(player: HTMLElement, chrome: HTMLElement, video: H
     player.removeAttribute('data-se-idle'); view.clearTimeout(idle);
     idle = view.setTimeout(() => {
       if (!video.paused && !video.ended && !hovered && (doc.activeElement === chrome || !chrome.contains(doc.activeElement)) &&
-          !chrome.querySelector('[data-site-enhancer-video-popover]:not([hidden]),.se-image-shortcuts:not([hidden])')) player.dataset.seIdle = '';
+          !chrome.querySelector('[data-site-enhancer-video-popover]:not([hidden]),.se-image-shortcuts:not([hidden])') &&
+          !doc.querySelector(readomiMenu)) player.dataset.seIdle = '';
     },2500);
   }
   function activity(e: Event) {
@@ -198,7 +202,7 @@ export function mountVideoBar(player: HTMLElement, chrome: HTMLElement, video: H
   for (const type of ['progress','loadedmetadata','durationchange','emptied']) video.addEventListener(type,buffered,{signal});
   player.addEventListener('click',e => {
     const target = e.target as Element;
-    if (chrome.contains(target) || target.closest('a,button,[role=slider],' + captions)) return;
+    if (chrome.contains(target) || target.closest('a,button,[role=slider],[data-readomi-video-controls],' + captions)) return;
     e.stopImmediatePropagation(); e.preventDefault(); toggle(); sync(); wake();
   },{capture:true,signal});
 

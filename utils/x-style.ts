@@ -114,7 +114,8 @@ ${focus} article :is(${TEXT}) {
   line-height: 1.7 !important;
   letter-spacing: .01em;
 }
-${focus} article :is(${TEXT}) * {
+/* Readomi applies the user's chosen translation font to its own wrappers. */
+${focus} article :is(${TEXT}) *:not(:is(.readomi-translated-content-wrapper, .readomi-translated-content-wrapper *)) {
   font-family: inherit !important;
 }
 ${focus} [data-testid="tweet"] {

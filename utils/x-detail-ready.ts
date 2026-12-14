@@ -30,3 +30,25 @@ export function observeDetailReady(doc: Document, ready: () => void) {
   if (doc.querySelector(READY_TWEET)) complete();
   return () => observer.disconnect();
 }
+
+/** Preloaded and parked detail frames stay laid out but invisible. Mark their document
+ * aria-hidden while they are, so page tools such as Readomi skip their videos instead of
+ * fetching and translating subtitles nobody can see. */
+export function hideInactiveDetail(doc: Document) {
+  const frame = doc.defaultView?.frameElement as HTMLElement | null | undefined;
+  if (!frame || frame.nodeType !== 1) return () => {};
+  const root = doc.documentElement;
+  let marked = false;
+  function sync() {
+    const inactive = (frame!.hidden && !frame!.hasAttribute('data-switch-preview')) || frame!.style.visibility === 'hidden';
+    if (inactive && !marked) { root.setAttribute('aria-hidden', 'true'); marked = true; }
+    else if (!inactive && marked) { root.removeAttribute('aria-hidden'); marked = false; }
+  }
+  const observer = new doc.defaultView!.MutationObserver(sync);
+  observer.observe(frame, { attributes: true, attributeFilter: ['hidden', 'style', 'data-switch-preview'] });
+  sync();
+  return () => {
+    observer.disconnect();
+    if (marked) root.removeAttribute('aria-hidden');
+  };
+}

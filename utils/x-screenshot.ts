@@ -2,6 +2,7 @@ import { PRIMARY, POST, PLAYER, TEXT } from './x-dom.ts';
 import { hasReplyParent } from './x-reply.ts';
 import { isGifVideo } from './x-video-playback.ts';
 import { getFontEmbedCSS, toSvg } from 'html-to-image';
+import { READOMI_TRANSIENT } from './readomi.ts';
 
 export type ScreenshotOptions = {
   hideMetrics?: boolean;
@@ -338,7 +339,9 @@ async function fitCapture(xml: Document, doc: Document) {
 export async function screenshotSvg(post: HTMLElement, options: ScreenshotOptions, backgroundColor: string) {
   // Drawing a cross-origin <video> frame taints the canvas; X overlays a poster <img> instead.
   const omit = '[data-testid="caret"], [role="menu"], .site-enhancer-menuitem, video, .se-speed, .se-video-chrome, ' +
-    '[data-site-enhancer-video-expand], [data-site-enhancer-video-speed], [data-site-enhancer-video-popover], [data-site-enhancer-video-hud],script,iframe,object,embed';
+    '[data-site-enhancer-video-expand], [data-site-enhancer-video-speed], [data-site-enhancer-video-popover], [data-site-enhancer-video-hud],script,iframe,object,embed,' +
+    // Completed Readomi translations stay as shown; its spinners, previews and errors do not.
+    READOMI_TRANSIENT;
   const rows = [TRANSLATION_CONTROLS, TRANSLATION_NOTE, QUOTES, RELATED];
   if (options.hideMetrics) rows.push('[role="group"]');
   const hasRows = !!post.querySelector(rows.join(','));

@@ -49,6 +49,14 @@ test('keeps line breaks/emoji and strips tracking from the primary permalink', (
   assert.deepEqual(getTweetData(tweet()), { text: 'Hello\nworld😊', url: 'https://x.com/author/status/123' });
 });
 
+test('copies the post without Readomi bilingual translations or loading UI, but keeps translation-only text', () => {
+  const bilingual = '<span class="notranslate readomi-translated-content-wrapper" data-readomi-translation-mode="bilingual"><br><span class="readomi-translated-block-content">你好</span></span>';
+  const loading = '<span class="notranslate readomi-translated-content-wrapper" data-readomi-translation-mode="bilingual"><span class="readomi-spinner"></span></span>';
+  assert.equal(getTweetData(tweet(`Hello${bilingual}${loading}`)).text, 'Hello');
+  const only = '<span class="notranslate readomi-translated-content-wrapper" data-readomi-translation-mode="translationOnly">你好</span>';
+  assert.equal(getTweetData(tweet(only)).text, '你好');
+});
+
 test('does not copy quoted text or a nested quoted permalink', () => {
   const article = tweet('Outer text');
   article.insertAdjacentHTML('afterbegin', '<div role="link"><a href="/quoted/status/999"><time>Yesterday</time></a><div data-testid="tweetText">Quoted text</div></div>');

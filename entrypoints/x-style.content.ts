@@ -1,5 +1,5 @@
 import { preserveWebStyles } from '../utils/x-dom';
-import { DETAIL_READY_MESSAGE, observeDetailReady } from '../utils/x-detail-ready';
+import { DETAIL_READY_MESSAGE, hideInactiveDetail, observeDetailReady } from '../utils/x-detail-ready';
 import { DETAIL_FRAME_CSS, DETAIL_FRAME_NAME, installXColumns } from '../utils/x-columns';
 import { installXDefaultFollowing } from '../utils/x-default-following';
 import { installXStyle, isXOverlayRoute } from '../utils/x-style';
@@ -25,6 +25,7 @@ export default defineContentScript({
       ctx.onInvalidated(preserveWebStyles([frameStyle]));
       ctx.onInvalidated(() => frameStyle.remove());
       ctx.onInvalidated(holdPreloadedAutoplay(window));
+      ctx.onInvalidated(hideInactiveDetail(document));
       ctx.onInvalidated(observeDetailReady(document, () => {
         window.parent.postMessage({ type: DETAIL_READY_MESSAGE }, location.origin);
       }));

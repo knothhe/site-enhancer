@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { getTweetData } from '../utils/x-menu.ts';
 import { POST_LINK, PRIMARY } from '../utils/x-dom.ts';
-import { DETAIL_READY_MESSAGE, observeDetailReady } from '../utils/x-detail-ready.ts';
+import { DETAIL_READY_MESSAGE, hideInactiveDetail, observeDetailReady } from '../utils/x-detail-ready.ts';
 import { test, beforeEach, afterEach, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
@@ -407,6 +407,27 @@ test('interactive controls, profiles, media and modified clicks keep native beha
   assert.equal(document.querySelector('iframe'), null);
 });
 
+test('Readomi translation errors keep their shadow-root Retry and do not open the post', () => {
+  start();
+  const text = document.querySelector('[data-testid="tweetText"]')!;
+  const wrapper = document.createElement('span');
+  wrapper.className = 'notranslate readomi-translated-content-wrapper';
+  const error = document.createElement('span');
+  error.className = 'readomi-translation-error-container';
+  const retry = document.createElement('button');
+  error.attachShadow({ mode: 'open' }).append(retry);
+  wrapper.append(error);
+  text.append(wrapper);
+  const event = new win.MouseEvent('click', { bubbles: true, cancelable: true, composed: true, button: 0 });
+  retry.dispatchEvent(event as unknown as Event);
+  assert.equal(event.defaultPrevented, false);
+  assert.equal(document.querySelector('iframe'), null);
+  // Completed translations remain part of the clickable post body.
+  error.remove();
+  wrapper.textContent = '译文';
+  assert.ok(click('.readomi-translated-content-wrapper').defaultPrevented);
+});
+
 function liftable(element: HTMLElement) {
   let open = false;
   element.showPopover = () => { open = true; };
@@ -575,6 +596,39 @@ test('Readomi captions stack above the lifted player and are released on close',
     assert.equal(caption.parentElement, document.documentElement);
   }
   early.remove(); late.remove();
+});
+
+test('Readomi docks into the expanded bar, its open menu stacks above the player, and owns its keys', async () => {
+  const { player, video } = addVideo();
+  start();
+  click('[data-site-enhancer-video-expand]');
+  await Promise.resolve();
+  // Readomi only looks for the playback row inside X's videoComponent.
+  const row = player.querySelector('[data-testid="videoComponent"] > .se-video-chrome .se-video-row');
+  assert.ok(row);
+  const dock = document.createElement('div');
+  dock.setAttribute('data-readomi-video-controls', '');
+  dock.dataset.placement = 'inline';
+  liftable(dock);
+  row.append(dock);
+  // Opening its menu moves the dock to <html>, behind the lifted player unless promoted.
+  dock.dataset.placement = 'portal';
+  document.documentElement.append(dock);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(lifted(dock), true);
+  const time = video.currentTime;
+  dock.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }) as unknown as Event);
+  assert.equal(video.currentTime, time);
+  // Escape closes Readomi's menu first, not the viewer.
+  viewerKey('Escape');
+  assert.equal(player.hasAttribute('data-site-enhancer-video-expanded'), true);
+  dock.dataset.placement = 'inline';
+  row.append(dock);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  // A closed popover would stay display:none back in the row.
+  assert.equal(dock.hasAttribute('popover'), false);
+  viewerKey('Escape');
+  assert.equal(player.hasAttribute('data-site-enhancer-video-expanded'), false);
 });
 
 test('mixed viewer switches between the lifted player and the image dialog in place', async () => {
@@ -2362,4 +2416,41 @@ test('detail multi-video post prioritizes first focal video, resolves reply dest
 test('hides the focus ring of the opened post but keeps it on replies', () => {
   assert.ok(DETAIL_FRAME_CSS.includes('main [data-navigation-stop][tabindex="-1"]:focus-visible{outline:none!important}'));
   assert.doesNotMatch(DETAIL_FRAME_CSS, /\[tabindex="0"\][^{}]*:focus-visible/);
+});
+
+test('extension column UI opts out of page translation', () => {
+  start();
+  const roots = ['#site-enhancer-columns', '#site-enhancer-nav-toggle', '#site-enhancer-layout-trigger', '.se-column-divider'];
+  for (const selector of roots) {
+    const element = document.querySelector(selector);
+    assert.ok(element, selector);
+    assert.ok(element.classList.contains('notranslate'), selector);
+    assert.equal(element.getAttribute('translate'), 'no', selector);
+  }
+});
+
+test('inactive detail frames hide their document from page tools until shown', async () => {
+  const frame = document.createElement('iframe');
+  frame.hidden = true;
+  document.body.append(frame);
+  const inner = document.implementation.createHTMLDocument('detail');
+  Object.defineProperty(inner, 'defaultView', { value: { frameElement: frame, MutationObserver: win.MutationObserver } });
+  const stop = hideInactiveDetail(inner);
+  const root = inner.documentElement;
+  assert.equal(root.getAttribute('aria-hidden'), 'true');
+  frame.hidden = false;
+  await new Promise(resolve => setTimeout(resolve));
+  assert.equal(root.hasAttribute('aria-hidden'), false);
+  frame.style.visibility = 'hidden';
+  await new Promise(resolve => setTimeout(resolve));
+  assert.equal(root.getAttribute('aria-hidden'), 'true');
+  frame.style.visibility = '';
+  frame.hidden = true;
+  frame.setAttribute('data-switch-preview', '');
+  await new Promise(resolve => setTimeout(resolve));
+  assert.equal(root.hasAttribute('aria-hidden'), false);
+  frame.removeAttribute('data-switch-preview');
+  await new Promise(resolve => setTimeout(resolve));
+  stop();
+  assert.equal(root.hasAttribute('aria-hidden'), false);
 });

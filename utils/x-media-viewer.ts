@@ -5,6 +5,7 @@ import { createImageMotion } from './x-image-motion.ts';
 import { resolveLocale } from './i18n.ts';
 import { imageToPng } from './image-clipboard.ts';
 import type { SpeedControl } from './x-video-speed.ts';
+import { untranslatable } from './untranslatable.ts';
 
 type Photo = { src: string; alt: string; preview?: string };
 type MediaItem = { image: Photo; element: HTMLImageElement } | { player: HTMLElement; element: HTMLVideoElement };
@@ -61,56 +62,71 @@ const ICONS = {
   rotate: 'M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5',
 };
 const CAPTIONS = '[data-readomi-subtitles]';
+// Readomi's subtitle settings dock becomes a portal on <html> while its menu is open.
+const READOMI_DOCK = '[data-readomi-video-controls]';
+const READOMI_UI = `${CAPTIONS},${READOMI_DOCK}`;
 const FRAME_ATTR = 'data-site-enhancer-media-frame';
+const AWAKE = '[data-site-enhancer-video-expanded]:not([data-se-idle])';
 const TOP_CSS = `
-${CAPTIONS}[popover]{inset:auto;margin:0;border:0;padding:0;background:transparent;color:inherit;overflow:visible;height:auto}
-html:has([data-site-enhancer-video-expanded]:not([data-se-idle])) ${CAPTIONS}[popover]{translate:0 -96px}
+:is(${READOMI_UI})[popover]{inset:auto;margin:0;border:0;padding:0;background:transparent;color:inherit;overflow:visible;height:auto}
+html:has(${AWAKE}) ${CAPTIONS}[popover]{translate:0 -96px}
+/* Readomi already lifts captions above a playback row it recognizes (.se-video-row is 40px). */
+html:has(${AWAKE} .se-video-row ${READOMI_DOCK}) ${CAPTIONS}[popover]{translate:0 -56px}
 ${CAPTIONS}[popover]{transition:translate 200ms}
 @media(prefers-reduced-motion:reduce){${CAPTIONS}[popover]{transition:none}}
 iframe[${FRAME_ATTR}]{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;z-index:2147483645!important;background:#101318!important;visibility:visible!important;opacity:1!important}
 `;
 
-function topStyle() {
-  if (document.getElementById('site-enhancer-media-top-style')) return;
-  const style = document.createElement('style');
+function topStyle(doc: Document) {
+  if (doc.getElementById('site-enhancer-media-top-style')) return;
+  const style = doc.createElement('style');
   style.id = 'site-enhancer-media-top-style';
   style.textContent = TOP_CSS;
-  (document.head ?? document.documentElement).append(style);
+  (doc.head ?? doc.documentElement).append(style);
 }
 
 function promote(element: HTMLElement, owned: Set<HTMLElement>) {
   if (!element.showPopover) return;
   if (!element.hasAttribute('popover')) { element.setAttribute('popover', 'manual'); owned.add(element); }
   try {
-    if (element.matches(':popover-open')) element.hidePopover();
+    if (element.matches(':popover-open')) {
+      // Restack captions above the lifted player. Reopening the dock would drop its focus.
+      if (!element.matches(CAPTIONS)) return;
+      element.hidePopover();
+    }
     element.showPopover();
   } catch { /* Readomi may have just moved or removed it. */ }
 }
 
-/** Readomi mounts top-document captions on <html> (or the fullscreen element). The lifted
- * player sits in the top layer, so stack its caption layer above it while the viewer is open. */
+function release(element: HTMLElement) {
+  try { if (element.matches(':popover-open')) element.hidePopover(); } catch { /* Detached. */ }
+  element.removeAttribute('popover');
+}
+
+/** Readomi mounts captions and its open settings dock on <html> (or the fullscreen element).
+ * The lifted player sits in the top layer, so stack those layers above it while the viewer
+ * is open. Readomi also runs in detail-pane frames, so this applies to the player's document. */
 function stackCaptions(doc: Document) {
   const owned = new Set<HTMLElement>();
   let observer: MutationObserver | undefined;
+  const raiseAll = () => doc.querySelectorAll<HTMLElement>(`:root > :is(${READOMI_UI})`).forEach(element => promote(element, owned));
   return {
     raise() {
-      // Readomi only runs in the top-level document.
-      if (doc !== document) return;
-      topStyle();
-      doc.querySelectorAll<HTMLElement>(CAPTIONS).forEach(element => promote(element, owned));
-      observer ??= new MutationObserver(records => {
-        for (const record of records) for (const node of record.addedNodes) {
-          if (node.nodeType === 1 && (node as HTMLElement).matches(CAPTIONS)) promote(node as HTMLElement, owned);
+      topStyle(doc);
+      raiseAll();
+      observer ??= new doc.defaultView!.MutationObserver(records => {
+        // The dock returns to the playback row when its menu closes. A closed popover
+        // would stay display:none there, so only layers on <html> keep the attribute.
+        for (const element of owned) {
+          if (element.parentElement !== doc.documentElement) { release(element); owned.delete(element); }
         }
+        if (records.some(record => [...record.addedNodes].some(node => node.nodeType === 1 && (node as HTMLElement).matches(READOMI_UI)))) raiseAll();
       });
       observer.observe(doc.documentElement, { childList: true });
     },
     dispose() {
       observer?.disconnect();
-      for (const element of owned) {
-        try { if (element.matches(':popover-open')) element.hidePopover(); } catch { /* Detached. */ }
-        element.removeAttribute('popover');
-      }
+      for (const element of owned) release(element);
       owned.clear();
     },
   };
@@ -121,7 +137,7 @@ function stackCaptions(doc: Document) {
 function coverFrame(doc: Document) {
   const frame = (doc === document ? null : doc.defaultView?.frameElement) as HTMLElement | null | undefined;
   if (!frame || frame.nodeType !== 1 || frame.ownerDocument !== document) return { dispose() {} };
-  topStyle();
+  topStyle(document);
   frame.setAttribute(FRAME_ATTR, '');
   let lifted = false;
   if (frame.showPopover && !frame.hasAttribute('popover')) {
@@ -181,6 +197,7 @@ export function createMediaViewer(options: {
     const videoChrome = doc.createElement('div');
     videoChrome.tabIndex = -1;
     videoChrome.className = 'se-media-controls se-video-chrome';
+    untranslatable(videoChrome);
     videoChrome.addEventListener('click', event => event.stopPropagation());
     let player: HTMLElement | undefined;
     let videoBar: ReturnType<typeof mountVideoBar> | undefined;
@@ -202,6 +219,8 @@ export function createMediaViewer(options: {
 .se-media-controls header{display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:nowrap}
 .se-media-controls button{font:inherit;background:#ffffff15;color:#fff;border:0;border-radius:8px;padding:9px;cursor:pointer;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
 .se-media-controls button.se-subtitle-post{width:auto;min-width:0;height:auto;flex-shrink:1;font-size:12px}
+/* Readomi already runs in this frame (e.g. with page translation on), so no new tab is needed. */
+html:has([data-readomi-subtitles],[data-readomi-video-controls]) .se-media-controls button.se-subtitle-post{display:none}
 .se-media-controls button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .se-media-controls button:not(:disabled):hover{background:#ffffff29}
 .se-media-controls button:disabled{opacity:.35;cursor:default}
@@ -523,7 +542,9 @@ export function createMediaViewer(options: {
     }
     refreshControls = target => {
       if (target !== player) return;
-      if (videoChrome.parentElement !== target) target.append(videoChrome);
+      // Readomi docks its subtitle settings into the playback row of X's videoComponent.
+      const mount = target.querySelector<HTMLElement>('[data-testid="videoComponent"]') ?? target;
+      if (videoChrome.parentElement !== mount) mount.append(videoChrome);
       speed = options.speed(target);
       const video = target.querySelector('video');
       if (video && (video !== videoBar?.video || isGifVideo(video) !== videoBar.gif)) {
@@ -558,6 +579,8 @@ export function createMediaViewer(options: {
       } else {
         current.prepend(toolbar); current.append(sidePrevious,sideNext,shortcuts);
         videoChrome.remove();
+        // The paused video's captions must not stack above an image slide.
+        captionLayer.dispose();
         if (!current.open) current.showModal();
       }
       if (still?.animate) {
@@ -807,13 +830,22 @@ export function createMediaViewer(options: {
     viewport.append(stage, notice);
     current.append(style, toolbar, viewport, sidePrevious, sideNext, copyStatus, help, shortcuts);
     current.addEventListener('cancel', event => { event.preventDefault(); close(); });
-    host.append(current); doc.body.append(host);
+    host.append(current); doc.body.append(untranslatable(host));
     let holdTimer = 0, pendingSpeed = false;
     function releaseSpeed() {
       window.clearTimeout(holdTimer); pendingSpeed = false; speed?.hold(false);
     }
+    // Readomi's caption box and settings dock use closed shadow roots, so their own
+    // controls are hidden behind the host element. Leave their keys to Readomi, and let
+    // Escape close an open Readomi menu before it closes the viewer.
+    function readomiKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') return !!doc.querySelector(`${READOMI_DOCK}[data-placement="portal"]:not([data-hidden])`);
+      const target = event.target as Element | null;
+      return target?.nodeType === 1 && !!target.closest(READOMI_UI);
+    }
     function keyup(e: KeyboardEvent) {
       const target = e.target as Element | null;
+      if (readomiKey(e)) return;
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || target?.closest?.('input,textarea,select,[role=slider],[contenteditable=true]')) return;
       e.stopImmediatePropagation();
       if (e.key === '>' || e.code === 'Period' || e.key === 'Shift') {
@@ -828,6 +860,7 @@ export function createMediaViewer(options: {
     if (trigger.ownerDocument.defaultView) windows.add(trigger.ownerDocument.defaultView);
     const keyboard = (event: KeyboardEvent) => {
       videoBar?.wake();
+      if (readomiKey(event)) return;
       if (event.isComposing || speed?.keys(event)) return;
       const el = event.target as Element | null;
       if (el?.closest?.('[role=slider],input[type=range]')) return;
@@ -843,6 +876,9 @@ export function createMediaViewer(options: {
         event.stopImmediatePropagation(); return;
       }
       const key = event.key.toLowerCase();
+      // Shift+letter is free for page tools such as Readomi's custom shortcuts. WASD keeps
+      // Shift for faster panning.
+      if (event.shiftKey && /^[a-z]$/.test(key) && !'wasd'.includes(key)) return;
       let action: (() => void) | undefined;
       if (key === '?') action = () => { if (!event.repeat) toggleHelp(); };
       else if (player) {

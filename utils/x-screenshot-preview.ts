@@ -1,6 +1,7 @@
 import { copyToClipboard } from './clipboard.ts';
 import { resolveLocale } from './i18n.ts';
 import { roundScreenshot, ScreenshotTooLargeError } from './x-screenshot.ts';
+import { untranslatable } from './untranslatable.ts';
 
 export type ScreenshotScope = 'post' | 'parent' | 'thread';
 export type ScreenshotPreviewOptions = {
@@ -72,6 +73,7 @@ export function showScreenshotPreview(
   const dark = isDarkHost(doc);
   const dialog = doc.createElement('dialog');
   dialog.className = 'se-screenshot-preview';
+  untranslatable(dialog);
   if (dark) dialog.dataset.dark = '';
   dialog.setAttribute('aria-label', text.title);
   const style = doc.createElement('style');

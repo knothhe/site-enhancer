@@ -1,5 +1,6 @@
 import { resolveLocale } from './i18n.ts';
 import type { installXVideoPlayback } from './x-video-playback.ts';
+import { untranslatable } from './untranslatable.ts';
 
 export const SPEED_CSS = `
 .se-speed{position:absolute;top:10px;left:10px;z-index:12;font:600 13px system-ui;font-variant-numeric:tabular-nums;color:white}
@@ -26,7 +27,7 @@ export function createSpeedControl(player: HTMLElement, playback: ReturnType<typ
   const doc = player.ownerDocument, view = doc.defaultView!;
   const zh = resolveLocale(doc.documentElement.lang || view.navigator.language) === 'zh';
   const label = zh ? '播放倍速' : 'Playback speed';
-  const root = doc.createElement('div'); root.className = 'se-speed';
+  const root = untranslatable(doc.createElement('div')); root.classList.add('se-speed');
   const button = (title: string) => {
     const b = doc.createElement('button'); b.type = 'button'; b.textContent = title; return b;
   };
@@ -40,7 +41,7 @@ export function createSpeedControl(player: HTMLElement, playback: ReturnType<typ
   const presets = doc.createElement('div'); presets.setAttribute('role','radiogroup'); presets.setAttribute('aria-label',label);
   const output = doc.createElement('output');
   const down = button('−'), up = button('+');
-  const hud = doc.createElement('span'); hud.setAttribute('data-site-enhancer-video-hud',''); hud.hidden = true;
+  const hud = doc.createElement('span'); hud.setAttribute('data-site-enhancer-video-hud',''); hud.hidden = true; untranslatable(hud);
   let timer = 0, holdTimer = 0, suppressClick = false;
   let held: HTMLVideoElement | undefined;
   const video = () => player.querySelector('video');

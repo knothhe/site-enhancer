@@ -4,6 +4,7 @@ import { createMediaViewer } from './x-media-viewer.ts';
 import { WEB, PLAYER } from './x-dom.ts';
 import { resolveLocale } from './i18n.ts';
 import { installXVideoPlayback, isGifVideo } from './x-video-playback.ts';
+import { untranslatable } from './untranslatable.ts';
 
 const PRIMARY_TEST_ID = 'primaryColumn';
 const PLAYER_TEST_ID = 'videoPlayer';
@@ -123,6 +124,7 @@ export function installXMedia(options: {
       const button = doc.createElement('button');
       button.type = 'button';
       button.setAttribute(BUTTON, '');
+      untranslatable(button);
       button.setAttribute('aria-expanded', 'false');
       const icon = 'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5';
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>`;

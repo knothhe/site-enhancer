@@ -1,5 +1,8 @@
+import { untranslatable } from './untranslatable.ts';
+
 export function createToast() {
   const toast = document.createElement('div');
+  untranslatable(toast);
   toast.setAttribute('role', 'status');
   toast.setAttribute('aria-live', 'polite');
   toast.style.cssText = `position:fixed;bottom:80px;left:50%;transform:translateX(-50%);

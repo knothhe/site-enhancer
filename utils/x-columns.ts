@@ -8,6 +8,8 @@ import { installDetailHistory } from './x-detail-history.ts';
 import { resolveQuoteUrl } from './x-quote.ts';
 import { resolveLocale, type Locale } from './i18n.ts';
 import { isXOverlayRoute, X_OVERLAY_SELECTOR } from './x-style.ts';
+import { untranslatable } from './untranslatable.ts';
+import { READOMI_TRANSIENT } from './readomi.ts';
 /** Three-column layout. The timeline remains owned by X; details use a same-origin frame. */
 export const COLUMNS_MIN_WIDTH = 1080;
 export const COLUMNS_WIDTH_KEY = 'site-enhancer:x-columns-widths';
@@ -826,11 +828,13 @@ export function installXColumns(options: {
     const menu = document.createElement('div');
     menu.id = 'site-enhancer-layout-menu';
     menu.className = 'se-width-menu';
+    untranslatable(menu);
     menu.setAttribute('role', 'dialog');
     localized(() => menu.setAttribute('aria-label', t.layout));
     const trigger = button('layout', () => menu.isConnected ? close() : open(), 'widths');
     trigger.id = 'site-enhancer-layout-trigger';
     trigger.classList.add('se-rail-button');
+    untranslatable(trigger);
     trigger.setAttribute('aria-haspopup', 'dialog');
     trigger.setAttribute('aria-expanded', 'false');
 
@@ -993,6 +997,7 @@ export function installXColumns(options: {
     media.attach(document);
     panel = document.createElement('aside');
     panel.id = 'site-enhancer-columns';
+    untranslatable(panel);
     const current = panel;
     localized(() => current.setAttribute('aria-label', t.panel));
     toolbar = document.createElement('div');
@@ -1053,6 +1058,7 @@ export function installXColumns(options: {
     localized(renderToggle);
     navToggle.addEventListener('click', () => { end(); collapsed = !collapsed; saveCollapsed(); renderWidths(); });
     navToggle.className = 'se-rail-button';
+    untranslatable(navToggle);
     document.body.append(widthControl.trigger, navToggle);
     bodyObserver = new MutationObserver(renderTheme);
     bodyObserver.observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] });
@@ -1094,6 +1100,7 @@ export function installXColumns(options: {
     dividers = [0, 1].map(kind => {
       const divider = document.createElement('div');
       divider.className = 'se-column-divider';
+      untranslatable(divider);
       divider.tabIndex = 0;
       divider.setAttribute('role', 'separator');
       divider.setAttribute('aria-orientation', 'vertical');
@@ -1419,7 +1426,15 @@ export function installXColumns(options: {
       if (media.handleClick(event)) return;
     }
     if (!panel || !active()) return;
-    if (target.closest(PLAYER) || target.closest('button,[role="button"],input,textarea,select,video,[data-testid="videoComponent"],[contenteditable="true"]')) return;
+    const controls = 'button,[role="button"],input,textarea,select,video,[data-testid="videoComponent"],[contenteditable="true"]';
+    if (target.closest(PLAYER) || target.closest(controls)) return;
+    // Controls inside open shadow roots (Readomi's translation Retry and error details)
+    // reach this listener retargeted to their host.
+    const shadowPath = event.composedPath();
+    for (const node of shadowPath.slice(0, shadowPath.indexOf(target))) {
+      if ((node as Element).nodeType === 1 && (node as Element).matches(`${controls},a[href],summary`)) return;
+    }
+    if (target.closest(READOMI_TRANSIENT)) return;
     if (target.ownerDocument.defaultView?.getSelection()?.toString()) return;
     const link = target.closest<HTMLAnchorElement>('a[href]');
     const card = target.closest('[role="link"]:not(a)');

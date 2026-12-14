@@ -5,6 +5,8 @@ import { copyToClipboard } from './clipboard.ts';
 import { createToast } from './toast.ts';
 import { resolveLocale } from './i18n.ts';
 import type { XCopyFormat } from './x-settings.ts';
+import { untranslatable } from './untranslatable.ts';
+import { READOMI_BILINGUAL, READOMI_TRANSIENT } from './readomi.ts';
 
 const ITEM = 'site-enhancer-menuitem';
 const MENU = 'site-enhancer-menu';
@@ -41,6 +43,8 @@ function readText(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
   if (!(node instanceof Element)) return '';
   if (node.tagName === 'BUTTON') return '';
+  // Copy the post itself, not Readomi's side-by-side translation or its loading/error UI.
+  if (node.matches(`${READOMI_BILINGUAL},${READOMI_TRANSIENT}`)) return '';
   if (node.tagName === 'BR') return '\n';
   if (node.tagName === 'IMG') return node.getAttribute('alt') ?? '';
   if (node.tagName === 'A') return unwrapAnchorText(node);
@@ -291,6 +295,7 @@ export function installXCopyMenu(options: {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = ITEM;
+    untranslatable(button);
     button.setAttribute('role', 'menuitem');
     button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[kind === 'url' ? 'link' : kind]}"></path></svg>`;
     const label = document.createElement('span');
