@@ -85,6 +85,15 @@ export function detailUrl(href: string, origin: string): string | undefined {
   } catch { return; }
 }
 
+/** Same-origin route URLs used inside the detail frame, including profiles. */
+export function detailRouteUrl(href: string, origin: string): string | undefined {
+  try {
+    const url = new URL(href, origin);
+    if (url.origin !== origin || !/^https?:$/.test(url.protocol) || url.pathname === '/') return;
+    return url.origin + url.pathname + url.search;
+  } catch { return; }
+}
+
 /** Resolve at click time because X recycles articles and their players. */
 export function nativeVideoUrl(video: HTMLVideoElement, detailPost?: string) {
   const origin = video.ownerDocument.location.origin;
@@ -550,7 +559,7 @@ export function installXColumns(options: {
   function reusable(url: string, entry: { frame: HTMLIFrameElement; doc: Document }) {
     try {
       return entry.frame.isConnected && entry.frame.contentDocument === entry.doc &&
-        detailUrl(entry.doc.location.origin + entry.doc.location.pathname, location.origin) === url;
+        detailRouteUrl(entry.doc.location.href, location.origin) === url;
     } catch { return false; }
   }
   function parkFrame() {
@@ -1442,7 +1451,8 @@ export function installXColumns(options: {
     // its component shape, leave the native card interaction intact.
     const href = link?.href ?? (card ? resolveQuoteUrl(card, location.origin)
       : postPermalink(article));
-    const url = href && detailUrl(href, location.origin);
+    const url = href && detailUrl(href, location.origin) ||
+      (href && target.ownerDocument !== document ? detailRouteUrl(href, location.origin) : undefined);
     if (!url || link?.target === '_blank' || link?.hasAttribute('download')) return;
     event.preventDefault();
     event.stopImmediatePropagation();

@@ -5,7 +5,7 @@ import { DETAIL_READY_MESSAGE, hideInactiveDetail, observeDetailReady } from '..
 import { test, beforeEach, afterEach, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
-import { activeWidthPreset, adjustedFeedShare, columnGeometry, gutterPixels, DEFAULT_COLUMNS, parseColumnWidths, detailUrl, postPermalink, nativeVideoUrl, installXColumns, COLUMNS_WIDTH_KEY, COLUMNS_CSS, DETAIL_FRAME_CSS, STRUCTURE_GRACE_MS } from '../utils/x-columns.ts';
+import { activeWidthPreset, adjustedFeedShare, columnGeometry, gutterPixels, DEFAULT_COLUMNS, parseColumnWidths, detailUrl, detailRouteUrl, postPermalink, nativeVideoUrl, installXColumns, COLUMNS_WIDTH_KEY, COLUMNS_CSS, DETAIL_FRAME_CSS, STRUCTURE_GRACE_MS } from '../utils/x-columns.ts';
 
 import { installVideoPlayGate } from '../utils/x-video-gate.ts';
 import { X_STYLE_CSS } from '../utils/x-style.ts';
@@ -376,6 +376,13 @@ test('only same-origin complete post routes are eligible for embedded details', 
   assert.equal(detailUrl('/i/web/status/123', 'https://x.com'), 'https://x.com/i/web/status/123');
   for (const href of ['/alice', '/alice/status/123/photo/1', '/alice/status/123/analytics', 'https://evil.test/alice/status/123', 'javascript:alert(1)']) {
     assert.equal(detailUrl(href, 'https://x.com'), undefined);
+  }
+});
+test('detail frame routes preserve same-origin profile pages for history', () => {
+  assert.equal(detailRouteUrl('/alice', 'https://x.com'), 'https://x.com/alice');
+  assert.equal(detailRouteUrl('/alice/with_replies?tab=posts', 'https://x.com'), 'https://x.com/alice/with_replies?tab=posts');
+  for (const href of ['/', 'https://evil.test/alice', 'javascript:alert(1)', 'about:blank']) {
+    assert.equal(detailRouteUrl(href, 'https://x.com'), undefined);
   }
 });
 test('post body and timestamp clicks open one frame without navigating or replacing the timeline', () => {
