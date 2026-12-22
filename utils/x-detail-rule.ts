@@ -1,10 +1,13 @@
+import { isNativeRoute } from './x-dom.ts';
+
 /** A per-tab exception only for the exact extension-created detail request. */
 export function detailFrameRule(tabId: number, senderUrl: string, href: unknown, token: unknown, language: unknown = 'en') {
   if (!Number.isInteger(tabId) || tabId < 0 || typeof href !== 'string' || typeof token !== 'string' || !/^[a-f0-9-]{36}$/.test(token)) throw new Error('Invalid detail request');
   const sender = new URL(senderUrl);
   const url = new URL(href);
+  const invalidRoute = url.pathname === '/' || /^\/home(?:\/|$)/.test(url.pathname) || isNativeRoute(url.pathname);
   if (sender.protocol !== 'https:' || !/(^|\.)(x|twitter)\.com$/.test(sender.hostname) || url.origin !== sender.origin ||
-    !/^\/(?:\w+\/status|i\/web\/status)\/\d+\/?$/.test(url.pathname) || url.search || url.hash) throw new Error('Invalid detail origin or route');
+    invalidRoute || url.searchParams.has('__se_detail') || url.hash) throw new Error('Invalid detail origin or route');
   if (typeof language !== 'string' || !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(language) || language.length > 35) throw new Error('Invalid language');
   url.searchParams.set('__se_detail', token);
   // X's service worker bypasses its cached app shell for an explicit language.

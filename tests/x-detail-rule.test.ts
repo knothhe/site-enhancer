@@ -8,8 +8,26 @@ test('frame exception matches only the exact marked request in its originating X
   assert.deepEqual(rule.condition, { urlFilter: `|${url}|`, initiatorDomains: ['x.com'], tabIds: [42], resourceTypes: ['sub_frame'] });
   assert.deepEqual(rule.action.responseHeaders, [{ header: 'x-frame-options', operation: 'set', value: 'SAMEORIGIN' }]);
 });
-test('rejects external origins, non-post routes, query injection and malformed senders', () => {
-  for (const href of ['https://evil.test/alice/status/123', 'https://twitter.com/alice/status/123', 'https://x.com/home', 'https://x.com/alice/status/123?other=1', 'https://x.com/alice/status/123#foo']) {
+test('frame exception supports same-origin detail routes including profiles and query parameters', () => {
+  const profile = detailFrameRule(42, 'https://x.com/home', 'https://x.com/alice', token);
+  assert.equal(profile.url, `https://x.com/alice?__se_detail=${token}&lang=en`);
+  assert.deepEqual(profile.rule.condition, { urlFilter: `|${profile.url}|`, initiatorDomains: ['x.com'], tabIds: [42], resourceTypes: ['sub_frame'] });
+
+  const tabRoute = detailFrameRule(42, 'https://x.com/home', 'https://x.com/alice/with_replies?tab=posts', token, 'zh');
+  assert.equal(tabRoute.url, `https://x.com/alice/with_replies?tab=posts&__se_detail=${token}&lang=zh`);
+});
+test('rejects external origins, excluded routes, reserved token injection and malformed senders', () => {
+  for (const href of [
+    'https://evil.test/alice/status/123',
+    'https://twitter.com/alice/status/123',
+    'https://x.com/',
+    'https://x.com/home',
+    'https://x.com/settings/profile',
+    'https://x.com/messages',
+    'https://x.com/i/grok',
+    'https://x.com/alice/status/123?__se_detail=other',
+    'https://x.com/alice/status/123#foo',
+  ]) {
     assert.throws(() => detailFrameRule(42, 'https://x.com/home', href, token));
   }
   for (const origin of ['https://notx.com/home', 'https://x.com.evil.test/home', 'http://x.com/home']) {

@@ -89,7 +89,12 @@ export function detailUrl(href: string, origin: string): string | undefined {
 export function detailRouteUrl(href: string, origin: string): string | undefined {
   try {
     const url = new URL(href, origin);
-    if (url.origin !== origin || !/^https?:$/.test(url.protocol) || url.pathname === '/') return;
+    if (url.origin !== origin || !/^https?:$/.test(url.protocol) ||
+      url.pathname === '/' || /^\/home(?:\/|$)/.test(url.pathname) || isNativeRoute(url.pathname)) return;
+    if (url.searchParams.has('__se_detail')) {
+      url.searchParams.delete('__se_detail');
+      url.searchParams.delete('lang');
+    }
     return url.origin + url.pathname + url.search;
   } catch { return; }
 }

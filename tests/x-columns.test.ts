@@ -381,7 +381,9 @@ test('only same-origin complete post routes are eligible for embedded details', 
 test('detail frame routes preserve same-origin profile pages for history', () => {
   assert.equal(detailRouteUrl('/alice', 'https://x.com'), 'https://x.com/alice');
   assert.equal(detailRouteUrl('/alice/with_replies?tab=posts', 'https://x.com'), 'https://x.com/alice/with_replies?tab=posts');
-  for (const href of ['/', 'https://evil.test/alice', 'javascript:alert(1)', 'about:blank']) {
+  assert.equal(detailRouteUrl('/alice?__se_detail=token&lang=zh', 'https://x.com'), 'https://x.com/alice');
+  assert.equal(detailRouteUrl('/alice/with_replies?tab=posts&__se_detail=token&lang=zh', 'https://x.com'), 'https://x.com/alice/with_replies?tab=posts');
+  for (const href of ['/', '/home', '/settings/profile', 'https://evil.test/alice', 'javascript:alert(1)', 'about:blank']) {
     assert.equal(detailRouteUrl(href, 'https://x.com'), undefined);
   }
 });
