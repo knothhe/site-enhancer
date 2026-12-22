@@ -1,5 +1,6 @@
 import { QUOTE_REQUEST, QUOTE_URL, quoteComponentPath, normalizeQuoteUrl } from '../utils/x-quote';
 import { installReplyResolver } from '../utils/x-reply';
+import { installViewsResolver } from '../utils/x-views';
 
 export default defineContentScript({
   matches: ['*://*.x.com/*', '*://*.twitter.com/*'],
@@ -20,9 +21,11 @@ export default defineContentScript({
     host.__seQuoteCleanup?.();
     document.addEventListener(QUOTE_REQUEST, resolve);
     const releaseReplyResolver = installReplyResolver(document);
+    const releaseViewsResolver = installViewsResolver(document);
     host.__seQuoteCleanup = () => {
       document.removeEventListener(QUOTE_REQUEST, resolve);
       releaseReplyResolver();
+      releaseViewsResolver();
     };
   },
 });

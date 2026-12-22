@@ -1,5 +1,9 @@
 import { installXCopyMenu } from '../utils/x-menu';
-import { xCopyFormatSetting, xScreenshotRoundedSetting, xScreenshotTranslationSetting, type XCopyFormat } from '../utils/x-settings';
+import { installXViews } from '../utils/x-views';
+import {
+  xCopyFormatSetting, xScreenshotRoundedSetting, xScreenshotTranslationSetting, xShowViewsSetting,
+  type XCopyFormat,
+} from '../utils/x-settings';
 
 export default defineContentScript({
   matches: ['*://*.x.com/*', '*://*.twitter.com/*'],
@@ -15,12 +19,17 @@ export default defineContentScript({
     void xScreenshotTranslationSetting.get().then(value => { if (ctx.isValid) keepTranslation = value; });
     const stopTranslation = xScreenshotTranslationSetting.watch(value => { keepTranslation = value; });
     const stopWatch = xCopyFormatSetting.watch(value => { copyFormat = value; });
+    const views = installXViews();
+    void xShowViewsSetting.get().then(value => { if (ctx.isValid) views.setEnabled(value); });
+    const stopViewsWatch = xShowViewsSetting.watch(value => { views.setEnabled(value); });
     ctx.onInvalidated(() => {
       if (!browser.runtime.id) return;
       stopWatch();
       stopRounded();
       stopTranslation();
+      stopViewsWatch();
     });
+    ctx.onInvalidated(() => views.remove());
     ctx.onInvalidated(installXCopyMenu({
       getCopyFormat: () => copyFormat,
       getKeepTranslation: () => keepTranslation,

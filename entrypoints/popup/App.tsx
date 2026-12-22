@@ -6,7 +6,7 @@ import { getTextDownload, getTextFilename, readTextPage, type TextPage } from '.
 import { isXHost, X_STYLE_OPTIONS, X_STYLES, type XStyle } from '../../utils/x-style';
 import { X_THEME_NAMES, X_THEMES, xThemeLabel, type XTheme } from '../../utils/x-theme';
 import {
-  X_COPY_FORMATS, xCopyFormatSetting, xDefaultFollowingSetting, xStyleSetting, xThemeSetting,
+  X_COPY_FORMATS, xCopyFormatSetting, xDefaultFollowingSetting, xShowViewsSetting, xStyleSetting, xThemeSetting,
   type XCopyFormat,
 } from '../../utils/x-settings';
 import { browserLocale, type Locale } from '../../utils/i18n';
@@ -71,6 +71,7 @@ function App({ locale = browserLocale() }: { locale?: Locale }) {
   const [xTheme, setXTheme, xThemeFailed] = useSetting<XTheme>(xThemeSetting, 'original');
   const [xCopyFormat, setXCopyFormat, xCopyFormatFailed] = useSetting<XCopyFormat>(xCopyFormatSetting, 'default');
   const [xDefaultFollowing, setXDefaultFollowing, xDefaultFollowingFailed] = useSetting<boolean>(xDefaultFollowingSetting, false);
+  const [xShowViews, setXShowViews, xShowViewsFailed] = useSetting<boolean>(xShowViewsSetting, true);
   const requestId = useRef(0);
   const copying = useRef(false);
   const downloading = useRef(false);
@@ -153,7 +154,7 @@ function App({ locale = browserLocale() }: { locale?: Locale }) {
   const downloadFeedback = download === 'failed' ? t.downloadFailed
     : download === 'started' ? t.downloadStarted
       : download === 'preparing' ? t.downloadPreparing : '';
-  const settingsFailed = xStyleFailed || xThemeFailed || xCopyFormatFailed || xDefaultFollowingFailed;
+  const settingsFailed = xStyleFailed || xThemeFailed || xCopyFormatFailed || xDefaultFollowingFailed || xShowViewsFailed;
   const notice = copy.status === 'failed' ? feedback : download === 'failed' ? downloadFeedback : '';
 
   return (
@@ -280,6 +281,15 @@ function App({ locale = browserLocale() }: { locale?: Locale }) {
             type="checkbox"
             checked={xDefaultFollowing}
             onChange={event => void setXDefaultFollowing(event.target.checked)}
+          />
+          <span className="se-switch" aria-hidden="true" />
+        </label>
+        <label className="se-toggle" title={t.showViewsTitle}>
+          <span className="se-field-name">{t.showViews}</span>
+          <input
+            type="checkbox"
+            checked={xShowViews}
+            onChange={event => void setXShowViews(event.target.checked)}
           />
           <span className="se-switch" aria-hidden="true" />
         </label>

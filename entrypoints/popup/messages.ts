@@ -39,6 +39,8 @@ const zh = {
   },
   defaultFollowing: '主页默认「正在关注」',
   defaultFollowingTitle: '进入 X 主页时自动切到「正在关注」标签',
+  showViews: '展示帖子阅读量',
+  showViewsTitle: '在 X 帖子下方恢复显示阅读量',
   settingsFailed: '设置保存失败，请重试。',
 };
 
@@ -83,6 +85,8 @@ const en: Messages = {
   },
   defaultFollowing: 'Default to Following',
   defaultFollowingTitle: 'Automatically switch Home from For you to Following',
+  showViews: 'Show post views',
+  showViewsTitle: 'Restore view counts below X posts',
   settingsFailed: 'Couldn’t save the setting. Please try again.',
 };
 
